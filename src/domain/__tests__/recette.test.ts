@@ -79,9 +79,10 @@ describe('Recette — Achat après la rentrée', () => {
       ],
     };
     expect(forecast(day).events[0].item.id).toBe('f');
-    day.planned[1].fundedByIncomeId = 'sal';
-    expect(forecast(day).events[0].item.id).toBe('sal');
-    expect(forecast(day, 'prudente').events[0].balances.wave).toBe(-5_000);
+    // (nouvel état des données, comme dans l'application : rien n'est modifié en place)
+    const linked: Snapshot = { ...day, planned: [day.planned[0], { ...day.planned[1], fundedByIncomeId: 'sal' }] };
+    expect(forecast(linked).events[0].item.id).toBe('sal');
+    expect(forecast(linked, 'prudente').events[0].balances.wave).toBe(-5_000);
   });
 });
 

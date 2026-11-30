@@ -98,7 +98,7 @@ function NewLoan() {
 
   const income = incomeStats(snap.operations ?? [], snap.today, snap.today).mainMonthly;
   const advice = loan ? adviseLoan(loan, income, currentLoanPayments(snap.loans ?? [])) : null;
-  const strain = loan ? firstStrain(snap, loan) : null;
+  const strain = useMemo(() => (loan ? firstStrain(snap, loan) : null), [snap, loan]);
 
   async function save() {
     if (!loan) return w.setError('Complétez le montant, le taux, la durée et la date de première échéance.');

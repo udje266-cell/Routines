@@ -3,7 +3,7 @@ import { adviseSavings } from './epargne';
 import { addDays, type CivilDate } from './dates';
 import { debtShares, type DebtShare } from './dettes';
 import { allPlanned, forecast } from './forecast';
-import { formatFcfa, type Francs } from './money';
+import { currencyCode, formatFcfa, type Francs } from './money';
 import { progressOf } from './objectifs';
 import { incomeStats } from './revenus';
 import type { PlannedItem, Snapshot } from './types';
@@ -79,7 +79,22 @@ export function monthBounds(day: CivilDate): { start: CivilDate; end: CivilDate 
   return { start, end };
 }
 
+// Mémoire des plans déjà calculés pour un même état des données (les données ne sont jamais modifiées en place :
+// chaque chargement crée un nouvel objet). Évite de refaire le calcul à chaque toucher d'écran.
+const planCache = new WeakMap<Snapshot, Map<string, MonthPlan>>();
+
 export function monthPlan(snap: Snapshot, anyDayOfMonth: CivilDate = snap.today): MonthPlan {
+  const key = `${monthBounds(anyDayOfMonth).start}|${currencyCode()}`;
+  let byMonth = planCache.get(snap);
+  if (!byMonth) planCache.set(snap, (byMonth = new Map()));
+  const hit = byMonth.get(key);
+  if (hit) return hit;
+  const plan = computeMonthPlan(snap, anyDayOfMonth);
+  byMonth.set(key, plan);
+  return plan;
+}
+
+function computeMonthPlan(snap: Snapshot, anyDayOfMonth: CivilDate): MonthPlan {
   const { start, end } = monthBounds(anyDayOfMonth);
   const days: Record<CivilDate, DayEntry[]> = {};
   const push = (d: CivilDate, e: DayEntry) => ((days[d] ??= []).push(e));

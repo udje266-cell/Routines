@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppState, Pressable, Text, View } from 'react-native';
 
 import { Aide, VisiteGuidee } from '@/components/aide';
 import { Avatar } from '@/components/avatar';
@@ -24,8 +25,19 @@ export default function Aujourdhui() {
   const endTour = () => void setPrefs({ ...prefs, tourSeen: true });
   const pay = useWrite('paiement-accueil');
   const today = snapshot?.today ?? '2026-01-01';
-  const [selected, setSelected] = useState(today);
-  const [offset, setOffset] = useState(0);
+  // Jour choisi dans le calendrier (remis à aujourd'hui quand la date change, par ex. après minuit).
+  const [picked, setPicked] = useState<{ day: string; on: string; offset: number } | null>(null);
+  const selected = picked && picked.on === today ? picked.day : today;
+  const offset = picked && picked.on === today ? picked.offset : 0;
+  const setSelected = (d: string) => setPicked({ day: d, on: today, offset });
+  // Calculs lourds faits une fois par état des données (pas à chaque toucher d'écran).
+  const heavy = useMemo(() => (snapshot ? {
+    bills: forecast(snapshot).events.filter((e) => e.item.kind !== 'rentree').slice(0, 3),
+    tip: advise(snapshot)[0] ?? null,
+    projects: projectPlans(snapshot),
+  } : null), [snapshot]);
+  const hour = useHour();
+  const insets = useSafeAreaInsets();
 
   if (!snapshot) {
     return (
@@ -37,16 +49,13 @@ export default function Aujourdhui() {
 
   const cycle = currentCycle(snapshot);
   const { day, length } = cycleDay(today, cycle);
-  const bills = forecast(snapshot).events.filter((e) => e.item.kind !== 'rentree').slice(0, 3);
-  const tip = advise(snapshot)[0] ?? null;
+  const { bills, tip, projects } = heavy!;
   const paused = (snapshot.intents ?? []).filter((i) => i.status === 'en_pause');
   const total = snapshot.wallets.filter((w) => w.everyday).reduce((s, w) => s + w.balance, 0);
   const plan = monthPlan(snapshot);
   // Le même calcul que le plan du mois : un seul chiffre partout.
   const b = plan.budget;
   const [now, then] = b.segments;
-  // Grosses dépenses prévues (télévision, scolarité…) : comment y arriver.
-  const projects = projectPlans(snapshot);
   // Calendrier : ce mois-ci et les deux suivants, pour planifier jusqu'à 3 mois.
   const firstOfMonth = (k: number) => {
     const [y, m] = today.split('-').map(Number);
@@ -54,10 +63,10 @@ export default function Aujourdhui() {
     return `${y + Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}-01`;
   };
   const viewPlan = offset === 0 ? plan : monthPlan(snapshot, firstOfMonth(offset));
-  const goMonth = (k: number) => { setOffset(k); setSelected(k === 0 ? today : firstOfMonth(k)); };
+  const goMonth = (k: number) => setPicked({ day: k === 0 ? today : firstOfMonth(k), on: today, offset: k });
   // « Bonjour Uriel » le matin, « Bon après-midi », « Bonsoir », « Bonne nuit » selon l'heure du téléphone.
   const first = snapshot.profile?.firstName?.trim();
-  const hello = `${greeting(new Date().getHours())}${first ? ` ${first}` : ''}`;
+  const hello = `${greeting(hour)}${first ? ` ${first}` : ''}`;
   // Les entrées et sorties prévues à la main (elles ne sont pas encore des opérations : on les montre à part).
   const upcoming = [...snapshot.planned].filter((p) => p.date >= today).sort((x, y) => (x.date < y.date ? -1 : 1)).slice(0, 5);
   const when = (date: string) => (date === today ? 'Aujourd’hui' : date === addDays(today, 1) ? 'Demain' : formatDateCourt(date));
@@ -225,10 +234,20 @@ export default function Aujourdhui() {
       ))}
     </Screen>
     <Pressable onPress={() => router.push('/ajouter')} accessibilityRole="button" accessibilityLabel="Noter une dépense ou de l’argent reçu"
-      style={({ pressed }) => ({ position: 'absolute', right: 20, bottom: 20, width: 62, height: 62, borderRadius: 31, backgroundColor: pressed ? C.violetPresse : C.violet,
+      style={({ pressed }) => ({ position: 'absolute', right: 20, bottom: 20 + Math.min(insets.bottom, 24), width: 62, height: 62, borderRadius: 31, backgroundColor: pressed ? C.violetPresse : C.violet,
         alignItems: 'center', justifyContent: 'center', elevation: 6, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } })}>
       <Ionicons name="add" size={34} color="#fff" />
     </Pressable>
     </View>
   );
+}
+
+/** L'heure du téléphone, relue au retour dans l'application (pour « Bonjour » / « Bonsoir »). */
+function useHour(): number {
+  const [hour, setHour] = useState(() => new Date().getHours());
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && setHour(new Date().getHours()));
+    return () => sub.remove();
+  }, []);
+  return hour;
 }

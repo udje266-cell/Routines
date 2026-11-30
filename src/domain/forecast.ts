@@ -53,12 +53,27 @@ const isOutflow = (i: PlannedItem) => i.kind === 'sortie' || i.kind === 'transfe
  * Règles : une rentrée future ne touche jamais le réel ; le même jour, les sorties passent avant
  * les rentrées, sauf sortie explicitement financée par une rentrée du jour en vue standard.
  */
+// Mémoire des prévisions sans ajout (les plus demandées), pour un même état des données.
+const fcCache = new WeakMap<Snapshot, Map<string, Forecast>>();
+
 export function forecast(
   snap: Snapshot,
   view: ForecastView = 'standard',
   extra: PlannedItem[] = [],
   horizon: number = HORIZON_DAYS,
 ): Forecast {
+  if (extra.length) return computeForecast(snap, view, extra, horizon);
+  let m = fcCache.get(snap);
+  if (!m) fcCache.set(snap, (m = new Map()));
+  const key = `${view}|${horizon}`;
+  const hit = m.get(key);
+  if (hit) return hit;
+  const f = computeForecast(snap, view, extra, horizon);
+  m.set(key, f);
+  return f;
+}
+
+function computeForecast(snap: Snapshot, view: ForecastView, extra: PlannedItem[], horizon: number): Forecast {
   const from = snap.today;
   const to = addDays(from, horizon - 1);
   const balances: Record<string, Francs> = {};

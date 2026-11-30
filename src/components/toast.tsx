@@ -3,13 +3,14 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useFinance } from '@/data/finance-context';
+import { useFinance, useNotice } from '@/data/finance-context';
 
 import { C } from './ui';
 
 /** « Taxi 500 F enregistré · Annuler » : visible quelques secondes après une saisie, pour réparer une erreur tout de suite. */
 export function Toast() {
-  const { notice, clearNotice, write } = useFinance();
+  const { clearNotice, write } = useFinance();
+  const notice = useNotice();
   const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState(false);
   const [failedId, setFailedId] = useState<number | null>(null);

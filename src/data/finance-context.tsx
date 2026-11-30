@@ -32,7 +32,6 @@ interface FinanceState {
   prefsLoaded: boolean;
   setPrefs(p: DevicePrefs): Promise<void>;
   /** Petit message après une saisie (« Enregistré · Annuler »). */
-  notice: Notice | null;
   notify(text: string, undo?: (repo: FinanceRepository) => Promise<unknown>): void;
   clearNotice(): void;
   /** Supprime le compte sur le serveur puis efface tout ce qui reste sur l'appareil. */
@@ -46,6 +45,12 @@ export interface Notice {
 }
 
 const Ctx = createContext<FinanceState | null>(null);
+const NoticeCtx = createContext<Notice | null>(null);
+
+/** Le message « … enregistré · Annuler » en cours (lu seulement par le toast). */
+export function useNotice(): Notice | null {
+  return useContext(NoticeCtx);
+}
 
 export function FinanceProvider({ children }: { children: ReactNode }) {
   const [repo, setRepo] = useState<FinanceRepository | null>(null);
@@ -55,7 +60,10 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   const [prefs, setPrefsState] = useState<DevicePrefs>(DEFAULT_PREFS);
   const [prefsLoaded, setPrefsLoaded] = useState(false);
   const [restoring, setRestoring] = useState(Boolean(supabase));
+  // Le petit message vit dans son propre contexte : l'afficher ne fait pas recalculer les écrans.
   const [notice, setNotice] = useState<Notice | null>(null);
+  const notify = useCallback((text: string, undo?: (repo: FinanceRepository) => Promise<unknown>) => setNotice({ id: Date.now(), text, undo }), []);
+  const clearNotice = useCallback(() => setNotice(null), []);
 
   useEffect(() => {
     loadPrefs().then((p) => {
@@ -175,9 +183,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       refresh: async () => {
         if (repo) await load(repo);
       },
-      notice,
-      notify: (text, undo) => setNotice({ id: Date.now(), text, undo }),
-      clearNotice: () => setNotice(null),
+      notify,
+      clearNotice,
       write: async (fn) => {
         if (!repo) throw new Error('Aucun compte');
         try {
@@ -189,10 +196,10 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         await load(repo);
       },
     }),
-    [repo, restoring, snapshot, status, error, load, select, prefs, prefsLoaded, wipeDevice, notice],
+    [repo, restoring, snapshot, status, error, load, select, prefs, prefsLoaded, wipeDevice, notify, clearNotice],
   );
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={value}><NoticeCtx.Provider value={notice}>{children}</NoticeCtx.Provider></Ctx.Provider>;
 }
 
 export function useFinance(): FinanceState {
