@@ -2,10 +2,12 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Label, Screen, Status, Title } from '@/components/ui';
-import { AmountField, DateField, DayOfMonthField } from '@/components/inputs';
+import { Button, Card, Field, Label, Screen, Status, Title } from '@/components/ui';
+import { AmountField, DateField, DayOfMonthField, TileChoice } from '@/components/inputs';
 import { useFinance } from '@/data/finance-context';
 import { useWrite } from '@/data/use-write';
+import { CATEGORY_TILES, categoryLabel, walletIcon } from '@/lib/categories';
+import { confirmAction } from '@/lib/confirm';
 import {
   addDays, formatDateFr, formatFcfa, monthlyFixedTotal, parseFcfa, ruleOccurrences,
   type RecurringOccurrence, type RecurringRule,
@@ -40,44 +42,64 @@ function RuleCard({ rule }: { rule: RecurringRule }) {
   const { snapshot } = useFinance();
   const today = snapshot!.today;
   const w = useWrite('mensuelle');
-  const [editing, setEditing] = useState<null | 'suivantes'>(null);
-  const [amount, setAmount] = useState(String(rule.amount));
-  const [day, setDay] = useState(String(rule.day));
+  const [editing, setEditing] = useState(false);
+  const [label, setLabel] = useState(rule.label);
+  const [amount, setAmount] = useState<number | null>(rule.amount);
+  const [day, setDay] = useState(rule.day);
+  const [walletId, setWalletId] = useState(rule.walletId);
+  const [category, setCategory] = useState(rule.category ?? 'Logement');
+  const everyday = snapshot!.wallets.filter((x) => x.everyday);
   const wallet = snapshot!.wallets.find((x) => x.id === rule.walletId)?.name ?? '';
   // Occurrences : la dernière non réglée du mois passé (si en retard) puis les trois prochaines.
   const occ = ruleOccurrences(rule, addDays(today, -31), addDays(today, 100)).filter((o) => !o.settled || o.date >= today).slice(0, 4);
-  const next = occ.find((o) => !o.settled);
+  const lastSettled = [...rule.settled].sort().pop();
+  const next = ruleOccurrences(rule, addDays(today, -31), addDays(today, 400)).find((o) => !o.settled && (!lastSettled || o.original > lastSettled));
 
-  async function saveFollowing() {
-    const v = parseFcfa(amount);
-    const d = Number(day);
-    if (!v || !(d >= 1 && d <= 31)) return w.setError('Montant et jour (1 à 31) requis.');
-    if (!next) return;
-    if (await w.run((r) => r.splitRecurring(rule.id, next.original, { amount: v, day: d, label: rule.label, walletId: rule.walletId }))) setEditing(null);
+  async function save() {
+    if (!label.trim()) return w.setError('Donnez-lui un nom.');
+    if (!amount || amount <= 0) return w.setError('Indiquez le montant.');
+    const p = { label: label.trim(), amount, day, walletId, category: rule.kind === 'sortie' ? category : undefined };
+    // Changer le jour alors que des mois sont déjà payés : on repart du prochain mois non payé (les mois payés ne bougent pas).
+    const split = day !== rule.day && rule.settled.length > 0 && next;
+    const ok = await w.run((r) => (split ? r.splitRecurring(rule.id, next!.original, p) : r.updateRecurring(rule.id, p)), p);
+    if (ok) setEditing(false);
   }
+
+  const remove = () => rule.settled.length
+    ? confirmAction(`Arrêter « ${rule.label} » ?`, 'Plus rien ne sera prévu après aujourd’hui. Les paiements déjà faits restent dans votre historique.', 'Arrêter',
+      () => { void w.run((r) => r.stopRecurring(rule.id, addDays(today, -1) < rule.start ? rule.start : addDays(today, -1))); })
+    : confirmAction(`Supprimer « ${rule.label} » ?`, 'Elle disparaît du calendrier et des calculs.', 'Supprimer',
+      () => { void w.run((r) => r.deleteRecurring(rule.id)); });
 
   return (
     <Card>
       <Label>{rule.label} · {rule.kind === 'rentree' ? '+' : '−'}{formatFcfa(rule.amount)} le {rule.day} de chaque mois</Label>
-      <Label muted>{wallet}{rule.category ? ` · ${rule.category}` : ''}{rule.day > 28 ? ' · ramené au dernier jour des mois courts' : ''}</Label>
+      <Label muted>{wallet}{rule.category ? ` · ${categoryLabel(rule.category)}` : ''}{rule.day > 28 ? ' · ramené au dernier jour des mois courts' : ''}</Label>
       {occ.map((o) => <OccurrenceRow key={o.original} rule={rule} occ={o} payable={!o.settled && (o.date <= today || o.original === next?.original)} />)}
       {w.error ? <Status tone="risque">{w.error}</Status> : null}
       {editing ? (
         <>
-          <AmountField label="Nouveau montant (F)" value={parseFcfa(amount)} onChange={(v) => setAmount(v === null ? '' : String(v))} />
-          <DayOfMonthField label="Nouveau jour" value={Number(day) || 1} onChange={(d) => setDay(String(d))} />
-          <Label muted>S’applique à partir de l’échéance du {next ? formatDateFr(next.date) : '—'}. Les mois précédents ne changent pas.</Label>
+          <Field label="Nom" value={label} onChangeText={setLabel} />
+          <AmountField label="Montant chaque mois" value={amount} onChange={setAmount} />
+          <DayOfMonthField label={rule.kind === 'sortie' ? 'À payer le' : 'Reçu le'} value={day} onChange={setDay} />
+          <TileChoice label="Compte" rowIcon="wallet-outline" value={walletId} onChange={setWalletId}
+            options={everyday.map((x) => ({ value: x.id, label: x.name, icon: walletIcon(x.kind) }))} />
+          {rule.kind === 'sortie' ? <TileChoice label="Catégorie" rowIcon="pricetag-outline" value={category} onChange={setCategory} options={CATEGORY_TILES} /> : null}
+          <Label muted>
+            {day !== rule.day && rule.settled.length && next
+              ? `Le nouveau jour s’applique à partir du ${formatDateFr(next.date)} ; les mois déjà payés ne changent pas.`
+              : 'Le changement s’applique à tous les mois à venir. Les paiements déjà faits gardent leur montant.'}
+          </Label>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <View style={{ flex: 1 }}><Button label="Enregistrer" disabled={w.busy} onPress={saveFollowing} /></View>
-            <View style={{ flex: 1 }}><Button variant="secondaire" label="Fermer" onPress={() => setEditing(null)} /></View>
+            <View style={{ flex: 1 }}><Button label="Enregistrer" disabled={w.busy} onPress={save} /></View>
+            <View style={{ flex: 1 }}><Button variant="secondaire" label="Fermer" onPress={() => setEditing(false)} /></View>
           </View>
         </>
       ) : (
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <View style={{ flex: 1 }}><Button variant="secondaire" label="Modifier les suivantes" disabled={!next} onPress={() => setEditing('suivantes')} /></View>
+          <View style={{ flex: 1 }}><Button variant="secondaire" icon="create-outline" label="Modifier" onPress={() => setEditing(true)} /></View>
           <View style={{ flex: 1 }}>
-            <Button variant="secondaire" label="Arrêter" hint={`Plus de ${rule.label} après aujourd’hui`} disabled={w.busy}
-              onPress={() => w.run((r) => r.stopRecurring(rule.id, addDays(today, -1) < rule.start ? rule.start : addDays(today, -1)))} />
+            <Button variant="secondaire" icon="trash-outline" label={rule.settled.length ? 'Arrêter' : 'Supprimer'} disabled={w.busy} onPress={remove} />
           </View>
         </View>
       )}
@@ -94,6 +116,7 @@ function OccurrenceRow({ rule, occ, payable }: { rule: RecurringRule; occ: Recur
   const [date, setDate] = useState(occ.date);
   const late = !occ.settled && occ.date < today;
   const changed = rule.overrides[occ.original];
+  const settledOp = (snapshot?.operations ?? []).find((o) => o.recurring?.ruleId === rule.id && o.recurring.original === occ.original);
 
   async function saveOne() {
     const v = parseFcfa(amount);
@@ -104,7 +127,14 @@ function OccurrenceRow({ rule, occ, payable }: { rule: RecurringRule; occ: Recur
   return (
     <View style={{ gap: 6, paddingTop: 6 }}>
       {occ.settled ? (
-        <Status tone="ok">{formatDateFr(occ.date)} · {formatFcfa(occ.amount)} · {rule.kind === 'rentree' ? 'reçu' : 'payé'}</Status>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flex: 1 }}><Status tone="ok">{formatDateFr(occ.date)} · {rule.kind === 'rentree' ? 'reçu' : 'payé'}</Status></View>
+          {settledOp ? (
+            <Button variant="lien" label="Annuler" hint={`Remet ${rule.label} du ${formatDateFr(occ.date)} à ${rule.kind === 'rentree' ? 'recevoir' : 'payer'}`} disabled={pay.busy}
+              onPress={() => confirmAction('Annuler ce paiement ?', `${rule.label} du ${formatDateFr(occ.date)} redeviendra ${rule.kind === 'rentree' ? 'à recevoir' : 'à payer'}.`, 'Annuler le paiement',
+                () => { void pay.run((r) => r.deleteOperation(settledOp.id)); })} />
+          ) : null}
+        </View>
       ) : late ? (
         <Status tone="risque">{formatDateFr(occ.date)} · {formatFcfa(occ.amount)} · en retard, à couvrir aujourd’hui</Status>
       ) : (

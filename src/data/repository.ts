@@ -126,6 +126,10 @@ export interface FinanceRepository {
   splitRecurring(ruleId: string, fromOriginal: CivilDate, p: { amount: Francs; day: number; label: string; walletId: string }): Promise<void>;
   /** Arrête la dépense mensuelle après une date (dernière occurrence incluse). */
   stopRecurring(ruleId: string, end: CivilDate): Promise<void>;
+  /** Modifier une dépense (ou un revenu) mensuel en entier : nom, montant, jour, compte, catégorie. */
+  updateRecurring(ruleId: string, p: { label: string; amount: Francs; day: number; walletId: string; category?: string }): Promise<void>;
+  /** Supprimer une dépense mensuelle (les paiements déjà faits restent dans l'historique). */
+  deleteRecurring(ruleId: string): Promise<void>;
   /** Replanifie une échéance ponctuelle ou une rentrée en retard. */
   reschedulePlanned(id: string, date: CivilDate): Promise<void>;
   /** Supprime une chose prévue saisie à la main (à payer plus tard, argent attendu). */

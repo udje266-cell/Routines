@@ -362,6 +362,15 @@ export class DemoRepository implements FinanceRepository {
     r.end = addDays(fromOriginal, -1);
   }
 
+  async updateRecurring(ruleId: string, p: { label: string; amount: number; day: number; walletId: string; category?: string }) {
+    const r = this.rules.find((y) => y.id === ruleId);
+    if (r) Object.assign(r, p);
+  }
+
+  async deleteRecurring(ruleId: string) {
+    this.rules = this.rules.filter((y) => y.id !== ruleId);
+  }
+
   async stopRecurring(ruleId: string, end: CivilDate) {
     const r = this.rules.find((y) => y.id === ruleId);
     if (r) r.end = end;

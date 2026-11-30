@@ -261,6 +261,16 @@ export class SupabaseRepository implements FinanceRepository {
     }));
   }
 
+  async updateRecurring(ruleId: string, p: { label: string; amount: number; day: number; walletId: string; category?: string }) {
+    await run(this.db.from('recurring_rules').update({
+      label: p.label.slice(0, 80), amount: p.amount, day: p.day, wallet_id: p.walletId, category: p.category ? p.category.slice(0, 40) : null,
+    }).eq('id', ruleId));
+  }
+
+  async deleteRecurring(ruleId: string) {
+    await run(this.db.from('recurring_rules').delete().eq('id', ruleId));
+  }
+
   async stopRecurring(ruleId: string, end: string) {
     await run(this.db.from('recurring_rules').update({ end_date: end }).eq('id', ruleId));
   }
