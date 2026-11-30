@@ -194,6 +194,8 @@ export function DayPanel({ day, today, entries }: { day: CivilDate; today: Civil
 export function PlanCard({ plan }: { plan: MonthPlan }) {
   const a = plan.advice;
   const short = plan.left < 0;
+  // Tout ce qui part vraiment en épargne ce mois-ci : versements d'objectif (ajustés au budget) + épargne conseillée en plus.
+  const toSave = plan.budget.goals.possible + a.save;
   return (
     <View style={{ backgroundColor: short ? C.risqueClair : C.violetClair, borderRadius: 20, padding: 18, gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -219,10 +221,10 @@ export function PlanCard({ plan }: { plan: MonthPlan }) {
           </Text>
         </View>
       ) : null}
-      {a.save > 0 ? (
+      {toSave > 0 ? (
         <View style={{ backgroundColor: 'rgba(255,255,255,0.7)', borderRadius: 14, padding: 12, gap: 2 }}>
           <Text style={{ fontSize: 15, color: C.secondaire }}>À mettre de côté ce mois-ci</Text>
-          <Text style={{ fontSize: 26, fontWeight: '800', color: C.texte }}>{formatMoneyLong(a.save)}</Text>
+          <Text style={{ fontSize: 26, fontWeight: '800', color: C.texte }}>{formatMoneyLong(toSave)}</Text>
           <Text style={{ fontSize: 15, color: C.texte }}>le {formatDateFr(a.saveOn)}</Text>
         </View>
       ) : null}
@@ -232,7 +234,7 @@ export function PlanCard({ plan }: { plan: MonthPlan }) {
           <Text style={{ flex: 1, fontSize: 15, color: C.texte, lineHeight: 21 }}>{t}</Text>
         </View>
       ))}
-      {a.save > 0 ? (
+      {toSave > 0 ? (
         <Pressable onPress={() => router.push('/epargne')} accessibilityRole="button"
           style={{ minHeight: 48, borderRadius: 14, backgroundColor: C.violet, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>Mettre de côté</Text>

@@ -39,7 +39,7 @@ export default function Epargne() {
   // En fin de mois (3 derniers jours) : ce qui reste vraiment ; avant : une prévision.
   const outlook = monthEndOutlook(snapshot);
   const endOfMonth = (Date.parse(outlook.end) - Date.parse(snapshot.today)) / 86_400_000 <= 2;
-  const capacity = Math.max(0, Math.min(a.recommended, plan.budget.capacity || a.recommended));
+  const capacity = Math.max(0, Math.min(a.recommended, plan.budget.capacity));
 
   return (
     <Screen title="Épargne" help={<Aide k="epargne" size={26} />}>
@@ -89,7 +89,9 @@ export default function Epargne() {
         ) : null}
         <Label muted>Repère : viser {formatFcfa(a.recommended)} par mois quand c’est possible, et au moins {formatFcfa(a.minimum)} les mois difficiles.</Label>
         {st.smallMonthly ? (
-          <Label>Astuce : à chaque petite somme reçue, mettez-en {Math.round(a.smallIncomeRule.rate * 100)} % de côté tout de suite.</Label>
+          <Label>{plan.budget.shortage
+            ? 'Ce mois-ci, gardez vos petites sommes pour payer vos factures : l’argent manque déjà.'
+            : `Astuce : à chaque petite somme reçue, mettez-en une part de côté tout de suite (jusqu’à ${Math.round(a.smallIncomeRule.rate * 100)} %).`}</Label>
         ) : null}
         <Label muted>Déjà de côté en tout : {formatFcfa(saved)}. Calcul fait sur vos revenus récents et {formatFcfa(essentials)} de factures sur 30 jours.</Label>
       </Card>

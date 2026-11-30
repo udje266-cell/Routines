@@ -161,19 +161,28 @@ export function monthPlan(snap: Snapshot, anyDayOfMonth: CivilDate = snap.today)
     steps.push(next
       ? `Demandez à décaler « ${next.label} » (${F(next.amount)}), reportez ce qui peut attendre, et notez chaque petite somme reçue : elle réduit le manque.`
       : 'Reportez ce qui peut attendre et notez chaque petite somme reçue : elle réduit le manque.');
-  } else if (left < 0) {
-    const biggest = all.filter((e) => e.kind === 'sortie' && !e.done).sort((x, y) => y.amount - x.amount).slice(0, 2);
-    steps.push(`Ce mois-ci, vos sorties${debtTotal ? ' et vos dettes' : ''} dépassent vos entrées de ${F(-left)} : vous puisez dans l’argent déjà là, pas d’épargne pour l’instant.`);
-    if (biggest.length) steps.push(`Voyez si vous pouvez reporter ou réduire : ${biggest.map((x) => `${x.label} (${F(x.amount)})`).join(', ')}.`);
-  } else if (save > 0) {
-    steps.push(mainIncome && saveOn > snap.today
-      ? `Le ${jm(saveOn)}, quand vous recevez « ${mainIncome.label} », mettez tout de suite ${F(save)} de côté, avant toute dépense.`
-      : `Mettez ${F(save)} de côté dès aujourd’hui, avant toute dépense.`);
-    if (save < rec - savingsPlanned) steps.push(`L’idéal serait ${F(rec)} : réduisez une dépense pour vous en rapprocher.`);
-  } else if (savingsPlanned > 0) {
-    steps.push(`Vos versements d’épargne prévus (${F(savingsPlanned)}) suffisent ce mois-ci : faites-les à la date prévue.`);
-  } else if (all.length) {
-    steps.push('Ce mois-ci, rien ne reste pour l’épargne une fois tout payé : gardez au moins une petite somme de côté chaque semaine, même 1 000 F.');
+  } else {
+    if (left < 0) {
+      const biggest = all.filter((e) => e.kind === 'sortie' && !e.done).sort((x, y) => y.amount - x.amount).slice(0, 2);
+      steps.push(`Ce mois-ci, vos sorties${debtTotal ? ' et vos dettes' : ''} dépassent vos entrées de ${F(-left)} : vous puisez dans l’argent déjà sur vos comptes.`);
+      if (biggest.length) steps.push(`Voyez si vous pouvez reporter ou réduire : ${biggest.map((x) => `${x.label} (${F(x.amount)})`).join(', ')}.`);
+    }
+    const g = budget.goals;
+    if (g.planned > 0) {
+      steps.push(g.possible === 0
+        ? `Versements d’épargne prévus (${F(g.planned)}) mis en pause ce mois-ci : il ne vous resterait pas assez une fois tout payé.`
+        : g.possible < g.planned
+          ? `Versez ${F(g.possible)} pour votre épargne au lieu des ${F(g.planned)} prévus : c’est ce que votre fin de mois permet.`
+          : `Faites vos versements d’épargne prévus (${F(g.planned)}) à la date prévue.`);
+    }
+    if (save > 0) {
+      steps.push(mainIncome && saveOn > snap.today
+        ? `Le ${jm(saveOn)}, quand vous recevez « ${mainIncome.label} », mettez en plus ${F(save)} de côté, avant toute dépense.`
+        : `Mettez en plus ${F(save)} de côté dès aujourd’hui, avant toute dépense.`);
+      if (save + g.possible < rec) steps.push(`L’idéal serait ${F(rec)} par mois : réduire une dépense vous en rapprocherait.`);
+    } else if (g.possible === 0 && all.length) {
+      steps.push('Une fois tout payé et votre vie courante gardée, rien ne reste pour l’épargne ce mois-ci. Si une rentrée imprévue arrive, mettez-en une part de côté.');
+    }
   }
   // Ce qu'on peut dépenser, période par période (le même calcul que « Je peux dépenser aujourd’hui »).
   if (segs.length > 1) {

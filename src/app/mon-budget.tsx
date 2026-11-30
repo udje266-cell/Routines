@@ -8,6 +8,7 @@ import { useFinance } from '@/data/finance-context';
 import {
   adviseSavings, currentCycle, formatDateFr, formatFcfa, incomeStats, parseFcfa, progressOf, REPERES_ABIDJAN, simulateScenario,
   spendingPace, upcomingEssentials,
+  monthPlan,
 } from '@/domain';
 
 const n = (t: string) => parseFcfa(t) ?? 0;
@@ -20,6 +21,8 @@ export default function MonBudget() {
   // Valeurs réelles tirées des opérations enregistrées ; modifiables pour simuler d'autres hypothèses.
   const stats = useMemo(() => incomeStats(snapshot?.operations ?? [], today, cycleStart), [snapshot, today, cycleStart]);
   const realEssentials = snapshot ? upcomingEssentials(snapshot) : 0;
+  // Le budget réel (même calcul que l'accueil), pour comparer la simulation à la réalité.
+  const real = useMemo(() => (snapshot ? monthPlan(snapshot).budget : null), [snapshot]);
   const [income, setIncome] = useState(String(stats.mainMonthly || ''));
   const [small, setSmall] = useState(String(stats.smallMonthly || ''));
   const [essentials, setEssentials] = useState(String(realEssentials || ''));
@@ -71,8 +74,9 @@ export default function MonBudget() {
       </Card>
 
       <Card tone="ok">
-        <Label muted>Épargne recommandée</Label>
+        <Label muted>Épargne conseillée pour ces chiffres (simulation)</Label>
         <Title>{formatFcfa(advice.recommended)} / mois</Title>
+        {real ? <Label>Avec vos vrais chiffres, ce mois-ci : {real.shortage ? 'rien (l’argent manque déjà pour vos factures)' : formatFcfa(real.goals.possible + real.save)}.</Label> : null}
         <Label>Minimum à tenir : {formatFcfa(advice.minimum)} · reste à vivre : {formatFcfa(advice.leftToLive)}</Label>
         <Status tone="attention">
           Règle des petites coupures : mettez {Math.round(advice.smallIncomeRule.rate * 100)} % de côté dès réception, soit ~{formatFcfa(advice.smallIncomeRule.monthly)} / mois.
@@ -94,7 +98,8 @@ export default function MonBudget() {
               À ce rythme : {formatFcfa(pace.projectedSpend)} dépensés en fin de mois
               {pace.overrun ? `, soit ${formatFcfa(pace.overrun)} de plus que prévu.` : '.'}
             </Status>
-            <Label>Budget du jour jusqu’à la fin du mois : {formatFcfa(pace.dailyAllowance)}</Label>
+            <Label>Pour tenir ce montant : {formatFcfa(pace.dailyAllowance)} par jour jusqu’à la fin du mois.</Label>
+            {real ? <Label muted>Votre vraie limite aujourd’hui (factures, dettes et épargne gardées) : {formatFcfa(real.today)}.</Label> : null}
           </>
         ) : <Label muted>Enregistrez vos dépenses avec « Ajouter » pour voir votre projection de fin de mois.</Label>}
       </Card>

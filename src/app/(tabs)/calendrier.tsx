@@ -6,7 +6,7 @@ import { Pressable, Text, View } from 'react-native';
 import { PlannedActions } from '@/components/planned-actions';
 import { C, Card, Choice, Label, Screen, Status, SummaryCard } from '@/components/ui';
 import { useFinance } from '@/data/finance-context';
-import { forecast, formatDateCourt, formatDateFr, formatFcfa, formatMoneyLong, monthEndOutlook, type ForecastEvent, type ForecastView } from '@/domain';
+import { forecast, formatDateCourt, formatDateFr, formatFcfa, formatMoneyLong, monthEndOutlook, monthPlan, type ForecastEvent, type ForecastView } from '@/domain';
 import { itemIcon } from '@/lib/categories';
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -57,6 +57,8 @@ export default function Calendrier() {
   // Prévision arrêtée à la fin du mois ; le début du mois suivant n'est compté que pour ce qu'il faut garder.
   const fc = forecast(snapshot, view);
   const out = monthEndOutlook(snapshot, view);
+  // Le versement d'épargne ajusté au budget (même calcul que l'accueil) : signalé ici, l'Agenda montre le versement prévu.
+  const goalsAdj = view === 'standard' ? monthPlan(snapshot).budget.goals : null;
   const events = fc.events.filter((e) => e.date <= out.end);
   // Seules les échéances saisies à la main se confirment ici (dettes, épargne et factures du mois ont leur écran).
   const own = new Set(snapshot.planned.map((p) => p.id));
@@ -96,6 +98,14 @@ export default function Calendrier() {
           {lowest && lowest.total < 0 ? ' Il faudra trouver de l’argent ou reporter une dépense.' : ''}
         </Text>
       </SummaryCard>
+
+      {goalsAdj && goalsAdj.possible < goalsAdj.planned ? (
+        <Status tone="attention">
+          {goalsAdj.possible === 0
+            ? `Versements d’épargne prévus (${formatFcfa(goalsAdj.planned)}) en pause ce mois-ci : il ne resterait pas assez.`
+            : `Versement d’épargne ramené à ${formatFcfa(goalsAdj.possible)} au lieu de ${formatFcfa(goalsAdj.planned)} ce mois-ci.`}
+        </Status>
+      ) : null}
 
       {out.earlyNext.items.length ? (
         <Card tone={out.free < 0 ? 'risque' : undefined}>

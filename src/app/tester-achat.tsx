@@ -84,7 +84,8 @@ function TesterAchatForm() {
         kind === 'acheter' ? 'C’est noté : la dépense est enregistrée.'
         : kind === 'pause' ? `C’est noté : on en reparle demain (${formatDateFr(addDays(today, 1))}). Vous le retrouverez sur l’accueil.`
         : kind === 'reporter' ? `C’est noté : achat prévu le ${formatDateFr(newDate!)}.`
-        : 'Bonne décision. Pour que cet argent compte vraiment, mettez-le de côté dans l’onglet Épargne.',
+        : limit === 0 ? 'Bonne décision : cet argent servira à vos factures ce mois-ci.'
+        : 'Bonne décision. Si votre budget le permet, mettez cet argent de côté dans l’onglet Épargne.',
       );
     } catch (e) {
       setError(e instanceof ConnectionRequiredError

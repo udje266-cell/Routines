@@ -88,8 +88,11 @@ describe('Conseiller', () => {
     expect(a.find((x) => x.id === 'placer')!.impact!.amount).toBeGreaterThan(0);
   });
   it('fonds d’urgence complet et crédit cher : remboursement anticipé conseillé', () => {
-    const a = advise({ ...snap, wallets: [wallets[0], { ...wallets[1], balance: 400_000 }] });
-    expect(a.find((x) => x.id === 'anticipe-pret')!.impact!.amount).toBeGreaterThan(0);
+    // (assez sur le compte du quotidien pour les factures du mois : sinon l'épargne sert d'abord à elles)
+    const ok = { ...snap, wallets: [{ ...wallets[0], balance: 300_000 }, { ...wallets[1], balance: 400_000 }] };
+    expect(advise(ok).find((x) => x.id === 'anticipe-pret')!.impact!.amount).toBeGreaterThan(0);
+    const court = advise({ ...snap, wallets: [{ ...wallets[0], balance: 0 }, { ...wallets[1], balance: 400_000 }] });
+    expect(court.find((x) => x.id === 'anticipe-pret')).toBeUndefined();
   });
 });
 

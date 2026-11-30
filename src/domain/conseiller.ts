@@ -46,7 +46,13 @@ export function advise(snap: Snapshot): Advice[] {
       action: { label: 'Voir le calendrier', href: '/calendrier' },
     });
   // Le même manque que l'accueil et le plan du mois (jusqu'à la fin du mois, dettes et début du mois suivant compris).
-  const shortage = monthPlan(snap).budget.shortage;
+  const mp = monthPlan(snap);
+  const shortage = mp.budget.shortage;
+  // Ce qui peut vraiment être mis de côté ce mois-ci (factures, dettes, début du mois suivant et vie courante gardés).
+  const possible = mp.budget.goals.possible + mp.budget.save;
+  const possibleTxt = shortage
+    ? ' Ce mois-ci, rien n’est possible : l’argent manque déjà pour vos factures.'
+    : possible > 0 ? ` Ce mois-ci, votre budget permet ${formatFcfa(possible)}.` : ' Ce mois-ci, votre budget ne laisse rien de libre : commencez par une petite somme dès qu’une rentrée arrive.';
   if (shortage) {
     out.push({
       id: 'manque', priority: 1, title: `Manque prévu à partir du ${formatDateFr(shortage.date)}`,
@@ -67,14 +73,14 @@ export function advise(snap: Snapshot): Advice[] {
     const target = r.fixedCharges - savings;
     out.push({
       id: 'urgence-1', priority: 1, title: 'Constituer un premier mois de sécurité',
-      detail: `Votre épargne couvre ${r.emergencyMonths.toFixed(1).replace('.', ',')} mois de charges. Avant tout placement ou remboursement anticipé, mettez de côté ${formatFcfa(target)} : c’est votre protection contre un imprévu (santé, panne, retard de paie).`,
+      detail: `Votre épargne couvre ${r.emergencyMonths.toFixed(1).replace('.', ',')} mois de charges. Objectif : ${formatFcfa(target)} de côté, petit à petit, pour faire face à un imprévu (santé, panne, retard de paie).${possibleTxt}`,
       impact: { label: 'à épargner', amount: target },
       action: { label: 'Aller à l’épargne', href: '/epargne' },
     });
   } else if (r.fixedCharges > 0 && r.emergencyMonths < 3)
     out.push({
       id: 'urgence-3', priority: 2, title: 'Compléter le fonds d’urgence à 3 mois',
-      detail: `Vous couvrez ${r.emergencyMonths.toFixed(1).replace('.', ',')} mois de charges. Objectif : 3 mois, soit ${formatFcfa(r.fixedCharges * 3)}.`,
+      detail: `Vous couvrez ${r.emergencyMonths.toFixed(1).replace('.', ',')} mois de charges. Objectif : 3 mois, soit ${formatFcfa(r.fixedCharges * 3)}.${possibleTxt}`,
       impact: { label: 'reste à épargner', amount: Math.max(0, r.fixedCharges * 3 - savings) },
       action: { label: 'Aller à l’épargne', href: '/epargne' },
     });
@@ -94,7 +100,7 @@ export function advise(snap: Snapshot): Advice[] {
         action: { label: 'Voir le crédit', href: '/credits' },
       });
     const surplus = savings - r.fixedCharges * 3;
-    if (l.annualRate >= 0.12 && surplus > 0) {
+    if (l.annualRate >= 0.12 && surplus > 0 && !shortage) {
       const rows = amortization(l, l.extras);
       const last = rows.filter((x) => l.paid.includes(x.n)).at(-1);
       const remaining = last ? last.remaining : l.principal;
@@ -119,7 +125,7 @@ export function advise(snap: Snapshot): Advice[] {
     if (pace.status !== 'dans_le_plan')
       out.push({
         id: 'rythme', priority: pace.status === 'derapage' ? 1 : 2, title: 'Dépenses au-dessus du rythme prévu',
-        detail: `À ce rythme : ${formatFcfa(pace.projectedSpend)} sur le cycle, ${formatFcfa(pace.overrun)} de trop. Budget du jour conseillé : ${formatFcfa(pace.dailyAllowance)}.`,
+        detail: `À ce rythme : ${formatFcfa(pace.projectedSpend)} sur le cycle, ${formatFcfa(pace.overrun)} de trop. Pour tenir, dépensez au plus ${formatFcfa(mp.budget.today)} aujourd’hui (le chiffre de l’accueil).`,
         impact: { label: 'à éviter', amount: pace.overrun },
         action: { label: 'Mon budget', href: '/mon-budget' },
       });
@@ -127,8 +133,10 @@ export function advise(snap: Snapshot): Advice[] {
   if (r.smallShare > 0.3)
     out.push({
       id: 'coupures', priority: 2, title: 'Encadrer les petites coupures',
-      detail: `${Math.round(r.smallShare * 100)} % de vos rentrées arrivent en petites sommes (${formatFcfa(r.smallIncome)} par mois). Notez chacune avec « J’ai reçu » et mettez-en 30 % de côté dès réception : ${formatFcfa(Math.ceil(r.smallIncome * 0.3))} par mois.`,
-      impact: { label: 'épargne possible / mois', amount: Math.ceil(r.smallIncome * 0.3) },
+      detail: shortage
+        ? `${Math.round(r.smallShare * 100)} % de vos rentrées arrivent en petites sommes (${formatFcfa(r.smallIncome)} par mois). Notez chacune avec « J’ai reçu » : ce mois-ci, gardez-les pour vos factures (il manque ${formatFcfa(shortage.amount)}).`
+        : `${Math.round(r.smallShare * 100)} % de vos rentrées arrivent en petites sommes (${formatFcfa(r.smallIncome)} par mois). Notez chacune avec « J’ai reçu » et mettez-en une part de côté dès réception, jusqu’à ${formatFcfa(Math.min(Math.ceil(r.smallIncome * 0.3), possible))} ce mois-ci.`,
+      impact: { label: 'épargne possible ce mois-ci', amount: shortage ? 0 : Math.min(Math.ceil(r.smallIncome * 0.3), possible) },
       action: { label: 'Aller à l’épargne', href: '/epargne' },
     });
   for (const c of categoryStatus(snap.categories ?? [], snap.operations ?? [], cycle).filter((x) => x.status === 'depasse'))
@@ -151,12 +159,12 @@ export function advise(snap: Snapshot): Advice[] {
     if (s.suggestedDate)
       out.push({
         id: `objectif-${g.id}`, priority: 2, title: `Objectif « ${g.name} » en retard`,
-        detail: `Échéancier ajusté : ${formatFcfa(s.perInstallment)} par mois, objectif atteint le ${formatDateFr(s.suggestedDate)}.`,
+        detail: `Échéancier ajusté : ${formatFcfa(s.perInstallment)} par mois, objectif atteint le ${formatDateFr(s.suggestedDate)}.${possibleTxt}`,
         action: { label: 'Voir l’objectif', href: '/epargne' },
       });
   }
   const idle = savings - r.fixedCharges * 3;
-  if (idle >= 100_000 && !out.some((a) => a.priority === 1)) {
+  if (idle >= 100_000 && !shortage && !out.some((a) => a.priority === 1)) {
     const best = PLACEMENTS.find((p) => p.id === 'titres_publics')!;
     out.push({
       id: 'placer', priority: 3, title: 'Faire travailler l’épargne au-delà du fonds d’urgence',
@@ -168,7 +176,7 @@ export function advise(snap: Snapshot): Advice[] {
   if (loanRemaining(snap) === 0 && r.savingsRate < 0.1 && r.income > 0)
     out.push({
       id: 'taux-epargne', priority: 2, title: 'Augmenter le taux d’épargne',
-      detail: `Vous épargnez ${Math.round(r.savingsRate * 100)} % de vos rentrées. Visez 10 % puis 20 % : ${formatFcfa(Math.ceil(r.income * 0.1))} par mois pour commencer, versés dès la paie.`,
+      detail: `Vous épargnez ${Math.round(r.savingsRate * 100)} % de vos rentrées. Repère : 10 %, soit ${formatFcfa(Math.ceil(r.income * 0.1))} par mois, versés dès la paie.${possibleTxt}`,
       action: { label: 'Aller à l’épargne', href: '/epargne' },
     });
 

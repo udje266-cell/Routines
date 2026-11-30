@@ -231,7 +231,7 @@ export default function Bienvenue() {
           {monthlyBills ? (
             <Card tone="ok">
               <Status tone="ok">Votre objectif : {formatFcfa(monthlyBills * 3)} en un an.</Status>
-              <Label>Soit environ {formatFcfa(Math.ceil((monthlyBills * 3) / 12))} à mettre de côté chaque mois, juste après la paie.</Label>
+              <Label>Soit environ {formatFcfa(Math.ceil((monthlyBills * 3) / 12))} par mois. Chaque mois, l’application ajustera ce versement à ce qui vous reste vraiment.</Label>
             </Card>
           ) : <Label muted>Ajoutez vos factures à l’étape précédente pour calculer votre objectif.</Label>}
           <Pressable onPress={() => setSavingGoal(!savingGoal)} accessibilityRole="checkbox" accessibilityState={{ checked: savingGoal }}
