@@ -144,6 +144,7 @@ function AjouterForm() {
     const id = typeof result.current === 'string' ? result.current : null;
     const jm = `${date.slice(8)}-${date.slice(5, 7)}`;
     const what = type === 'solde' ? `Solde corrigé (${diff > 0 ? '+' : '−'}${formatFcfa(Math.abs(diff))})`
+      : type === 'sortie' && amount >= 20_000 ? `${label} · ${formatFcfa(amount)} prévu le ${jm} : voyez « Mes projets » sur l’accueil pour savoir comment y arriver`
       : type === 'sortie' || type === 'rentree' ? `${label} · ${formatFcfa(amount)} prévu le ${jm} : visible dans le calendrier et l’Agenda`
       : type === 'mensuelle' || type === 'tontine' ? `${label} ajouté chaque mois : visible dans le calendrier`
       : `${label} · ${formatFcfa(amount)} enregistré`;

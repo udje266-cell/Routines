@@ -11,7 +11,7 @@ import { CycleRing } from '@/components/ring';
 import { Button, C, Card, Label, Pill, Row, Screen, Status, SummaryCard } from '@/components/ui';
 import { useFinance } from '@/data/finance-context';
 import { useWrite } from '@/data/use-write';
-import { addDays, advise, currentCycle, cycleDay, formatDateCourt, formatDateFr, formatFcfa, formatMoneyLong, forecast, greeting, monthBounds, monthPlan, progressOf } from '@/domain';
+import { addDays, advise, currentCycle, cycleDay, formatDateCourt, formatDateFr, formatFcfa, formatMoneyLong, forecast, greeting, monthBounds, monthPlan, progressOf, projectAdvice, projectPlans } from '@/domain';
 import { itemIcon } from '@/lib/categories';
 import { confirmAction } from '@/lib/confirm';
 
@@ -45,6 +45,8 @@ export default function Aujourdhui() {
   // Le même calcul que le plan du mois : un seul chiffre partout.
   const b = plan.budget;
   const [now, then] = b.segments;
+  // Grosses dépenses prévues (télévision, scolarité…) : comment y arriver.
+  const projects = projectPlans(snapshot);
   // Calendrier : ce mois-ci et les deux suivants, pour planifier jusqu'à 3 mois.
   const firstOfMonth = (k: number) => {
     const [y, m] = today.split('-').map(Number);
@@ -117,6 +119,29 @@ export default function Aujourdhui() {
             {repaidMonth > 0 ? <Pill>✅ {formatFcfa(repaidMonth)} de dettes remboursées</Pill> : null}
             {goalPct !== null && mainGoal ? <Pill>🎯 {mainGoal.name} : {goalPct} %</Pill> : null}
           </View>
+        </Card>
+      ) : null}
+
+      {projects.length ? (
+        <Card>
+          <Text style={{ fontSize: 18, fontWeight: '800', color: C.texte }}>Mes projets</Text>
+          <Text style={{ fontSize: 14, color: C.secondaire }}>Vos grosses dépenses prévues : comment y arriver avec l’argent attendu. Mis à jour à chaque saisie.</Text>
+          {projects.map((pr) => (
+            <View key={pr.item.id} style={{ gap: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: C.bord }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Text style={{ flex: 1, fontSize: 16, fontWeight: '700', color: C.texte }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                  {pr.item.label} · {formatFcfa(pr.item.amount)} le {formatDateCourt(pr.item.date)}
+                </Text>
+              </View>
+              <Status tone={pr.status === 'ok' ? 'ok' : pr.status === 'serre' ? 'attention' : 'risque'}>
+                {pr.status === 'ok' ? 'Ça passe' : pr.status === 'serre' ? 'Serré' : `Il manque ${formatFcfa(pr.missing)}`}
+              </Status>
+              {projectAdvice(pr, formatFcfa).map((t) => <Text key={t} style={{ fontSize: 15, color: C.texte, lineHeight: 21 }}>{t}</Text>)}
+            </View>
+          ))}
+          <Pressable onPress={() => router.push('/calendrier')} accessibilityRole="button" hitSlop={10} style={{ minHeight: 40, justifyContent: 'center' }}>
+            <Text style={{ color: C.violet, fontWeight: '700' }}>Changer une date ou un montant (Agenda) ›</Text>
+          </Pressable>
         </Card>
       ) : null}
 
