@@ -29,6 +29,9 @@ async function run<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<T> {
     if (isNetworkError(res.error)) throw new ConnectionRequiredError(res.error);
     const err = res.error as { code?: string; message?: string };
     if (err.code === '22023' || err.code === 'P0002') throw new RefusedError(err.message ?? 'Refusé');
+    // Contraintes de la base : un message clair plutôt que « Enregistrement refusé ».
+    if (err.code === '23514') throw new RefusedError('Une information est invalide ou trop longue (nom, catégorie ou montant) : corrigez-la puis réessayez.');
+    if (err.code === '23503') throw new RefusedError('Ce compte ou cet élément n’existe plus : rouvrez l’écran puis réessayez.');
     throw res.error;
   }
   return res.data;
@@ -125,9 +128,9 @@ export class SupabaseRepository implements FinanceRepository {
   async addPlanned(p: NewPlanned) {
     await run(
       this.db.from('planned_items').insert({
-        kind: p.kind, label: p.label, amount: p.amount, due_date: p.date, wallet_id: p.walletId,
+        kind: p.kind, label: p.label.slice(0, 80), amount: p.amount, due_date: p.date, wallet_id: p.walletId,
         to_wallet_id: p.toWalletId ?? null, certainty: p.kind === 'rentree' ? p.certainty ?? 'attendue' : null,
-        funded_by_income_id: p.fundedByIncomeId ?? null, category: p.category ?? null, source: p.source ?? null,
+        funded_by_income_id: p.fundedByIncomeId ?? null, category: p.category ? p.category.slice(0, 40) : null, source: p.source ?? null,
       }),
     );
   }
@@ -136,7 +139,7 @@ export class SupabaseRepository implements FinanceRepository {
     const row = await run(
       this.db.rpc('record_operation', {
         p_client_key: op.clientKey, p_kind: op.kind, p_wallet_id: op.walletId, p_amount: op.amount,
-        p_op_date: op.date, p_label: op.label, p_category: op.category ?? null,
+        p_op_date: op.date, p_label: (op.label ?? '').slice(0, 80), p_category: op.category ? op.category.slice(0, 40) : null,
         p_to_wallet_id: op.toWalletId ?? null, p_fee: op.fee ?? 0, p_planned_item_id: op.plannedItemId ?? null,
         p_income_type: op.kind === 'rentree' ? op.incomeType ?? 'principal' : null,
       }),

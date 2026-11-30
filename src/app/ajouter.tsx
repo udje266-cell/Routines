@@ -97,12 +97,13 @@ function AjouterForm() {
     if (type === 'transfert' && (!toWalletId || toWalletId === walletId)) return setError('Choisissez deux comptes différents.');
     if (type !== 'portefeuille' && !walletId) return setError('Choisissez le compte.');
     if (real && date > today) return setError('Cette date est dans le futur : utilisez « À payer plus tard » ou « Argent attendu ».');
-    if (['portefeuille', 'sortie', 'rentree', 'mensuelle'].includes(type) && !name.trim()) return setError('Donnez-lui un nom.');
+    if (['portefeuille', 'mensuelle'].includes(type) && !name.trim()) return setError('Donnez-lui un nom.');
     const fixWallet = wallets.find((w) => w.id === walletId);
     const diff = type === 'solde' && fixWallet ? amount - fixWallet.balance : 0;
     if (type === 'solde' && diff === 0) return setError('Le solde est déjà juste : rien à corriger.');
     const label = name.trim() || (type === 'depense' ? categoryLabel(category) : type === 'transfert' ? 'Transfert' : type === 'tontine' ? 'Tontine'
-      : type === 'solde' ? 'Correction du solde' : incomeType === 'petite' ? 'Petite somme' : 'Salaire');
+      : type === 'solde' ? 'Correction du solde' : type === 'sortie' ? categoryLabel(category) : type === 'rentree' ? 'Argent attendu'
+      : incomeType === 'petite' ? 'Petite somme' : 'Salaire');
     const ok = await run(async (repo, clientKey) => {
       switch (type) {
         case 'portefeuille':
@@ -132,12 +133,17 @@ function AjouterForm() {
         case 'revenu':
           return repo.recordOperation({ clientKey, kind: 'rentree', walletId, amount, date, label, incomeType });
         default:
-          return repo.addPlanned({ kind: type, label, amount, date, walletId, certainty: type === 'rentree' ? sure : undefined, source: type === 'rentree' ? 'revenu' : 'facture' });
+          return repo.addPlanned({ kind: type, label, amount, date, walletId, certainty: type === 'rentree' ? sure : undefined, source: type === 'rentree' ? 'revenu' : 'facture',
+            category: type === 'sortie' ? category : undefined });
       }
     }, { type, name, kind, amount, date, walletId, category, incomeType, sure, day, toWalletId, fee, monthlyKind, tourDate, tourAmount });
     if (!ok) return;
     const id = typeof result.current === 'string' ? result.current : null;
-    const what = type === 'solde' ? `Solde corrigé (${diff > 0 ? '+' : '−'}${formatFcfa(Math.abs(diff))})` : `${label} · ${formatFcfa(amount)} enregistré`;
+    const jm = `${date.slice(8)}-${date.slice(5, 7)}`;
+    const what = type === 'solde' ? `Solde corrigé (${diff > 0 ? '+' : '−'}${formatFcfa(Math.abs(diff))})`
+      : type === 'sortie' || type === 'rentree' ? `${label} · ${formatFcfa(amount)} prévu le ${jm} : visible dans le calendrier et l’Agenda`
+      : type === 'mensuelle' || type === 'tontine' ? `${label} ajouté chaque mois : visible dans le calendrier`
+      : `${label} · ${formatFcfa(amount)} enregistré`;
     notify(what, id ? (r) => r.deleteOperation(id) : undefined);
     router.back();
   }
@@ -208,8 +214,9 @@ function AjouterForm() {
       ) : null}
 
       {type === 'sortie' || type === 'rentree' ? (
-        <Field label={type === 'sortie' ? 'Nom (ex. Frais de scolarité)' : 'Nom (ex. Prime, client qui me paie)'} value={name} onChangeText={setName} />
+        <Field label={type === 'sortie' ? 'Nom (facultatif, ex. Frais de scolarité)' : 'Nom (facultatif, ex. Prime, client qui me paie)'} value={name} onChangeText={setName} />
       ) : null}
+      {type === 'sortie' ? <TileChoice label="Catégorie" rowIcon="pricetag-outline" value={category} onChange={setCategory} options={CATEGORY_TILES} /> : null}
       {type === 'rentree' ? (
         <TileChoice label="Êtes-vous sûr de le recevoir ?" value={sure} onChange={setSure} options={[
           { value: 'attendue', label: 'Oui, à cette date', icon: 'checkmark-circle-outline' },

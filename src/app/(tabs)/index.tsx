@@ -43,6 +43,8 @@ export default function Aujourdhui() {
   // Le même calcul que le plan du mois : un seul chiffre partout.
   const b = plan.budget;
   const [now, then] = b.segments;
+  // Les entrées et sorties prévues à la main (elles ne sont pas encore des opérations : on les montre à part).
+  const upcoming = [...snapshot.planned].filter((p) => p.date >= today).sort((x, y) => (x.date < y.date ? -1 : 1)).slice(0, 5);
   const when = (date: string) => (date === today ? 'Aujourd’hui' : date === addDays(today, 1) ? 'Demain' : formatDateCourt(date));
 
   // Mes progrès du mois : ce qui avance, pour garder la motivation.
@@ -151,6 +153,23 @@ export default function Aujourdhui() {
           <Text style={{ fontSize: 14, color: C.secondaire }}>Touchez une ligne pour la modifier ou la supprimer.</Text>
           {[...(snapshot.operations ?? [])].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).slice(0, 4)
             .map((o) => <OperationLine key={o.id} op={o} wallets={snapshot.wallets} />)}
+        </Card>
+      ) : null}
+
+      {upcoming.length ? (
+        <Card>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={{ fontSize: 18, fontWeight: '800', color: C.texte }}>Prévu prochainement</Text>
+            <Pressable onPress={() => router.push('/calendrier')} accessibilityRole="button" hitSlop={10}>
+              <Text style={{ color: C.violet, fontWeight: '700' }}>Agenda</Text>
+            </Pressable>
+          </View>
+          <Text style={{ fontSize: 14, color: C.secondaire }}>Ce que vous avez prévu depuis le calendrier ou « Ajouter ». Touchez une ligne pour la confirmer, la déplacer ou l’effacer.</Text>
+          {upcoming.map((p) => (
+            <Row key={p.id} icon={itemIcon(p.label, p.category, p.kind, p.source)} title={p.label} sub={when(p.date)}
+              value={`${p.kind === 'rentree' ? '+' : '−'}${formatFcfa(p.amount)}`} valueColor={p.kind === 'rentree' ? C.mentheTexte : undefined}
+              onPress={() => router.push('/calendrier')} />
+          ))}
         </Card>
       ) : null}
 
