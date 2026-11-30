@@ -23,7 +23,9 @@ async function run<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<T> {
   try {
     res = await p;
   } catch (e) {
-    throw new ConnectionRequiredError(e);
+    // Seule une vraie coupure devient « connexion requise » ; un autre problème n'est pas masqué.
+    if (isNetworkError(e)) throw new ConnectionRequiredError(e);
+    throw e;
   }
   if (res.error) {
     if (isNetworkError(res.error)) throw new ConnectionRequiredError(res.error);
@@ -32,9 +34,29 @@ async function run<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<T> {
     // Contraintes de la base : un message clair plutôt que « Enregistrement refusé ».
     if (err.code === '23514') throw new RefusedError('Une information est invalide ou trop longue (nom, catégorie ou montant) : corrigez-la puis réessayez.');
     if (err.code === '23503') throw new RefusedError('Ce compte ou cet élément n’existe plus : rouvrez l’écran puis réessayez.');
+    if (err.code === 'P0001') throw new RefusedError(err.message ?? 'Refusé');
+    if (err.code === '23505') throw new RefusedError('C’est déjà enregistré.');
+    if (err.code === '42501') throw new RefusedError('Action non autorisée pour ce compte.');
+    if (err.code === 'PGRST301' || err.code === '401' || /JWT|token/i.test(err.message ?? '')) throw new RefusedError('Votre session a expiré : reconnectez-vous.');
     throw res.error;
   }
   return res.data;
+}
+
+/** Création sans doublon : avec une clé d'opération, un réessai retrouve la ligne déjà créée. */
+async function insertOnce(db: SupabaseClient, table: string, row: Record<string, unknown>, clientKey?: string): Promise<string> {
+  if (!clientKey) return (await run(db.from(table).insert(row).select('id').single()) as { id: string }).id;
+  try {
+    const created = await run(db.from(table).upsert({ ...row, client_key: clientKey }, { onConflict: 'user_id,client_key', ignoreDuplicates: true }).select('id'));
+    const id = (created as { id: string }[] | null)?.[0]?.id;
+    if (id) return id;
+    return (await run(db.from(table).select('id').eq('client_key', clientKey).single()) as { id: string }).id;
+  } catch (e) {
+    // Serveur pas encore à jour (colonne client_key absente) : création simple.
+    const code = (e as { code?: string }).code;
+    if (code === 'PGRST204' || code === '42703' || code === '42P10') return (await run(db.from(table).insert(row).select('id').single()) as { id: string }).id;
+    throw e;
+  }
 }
 
 export class SupabaseRepository implements FinanceRepository {
@@ -125,18 +147,15 @@ export class SupabaseRepository implements FinanceRepository {
   }
 
   async addWallet(w: NewWallet) {
-    const row = await run(this.db.from('wallets').insert({ name: w.name, kind: w.kind, everyday: w.everyday, opening_balance: w.openingBalance }).select('id').single());
-    return (row as { id: string }).id;
+    return insertOnce(this.db, 'wallets', { name: w.name, kind: w.kind, everyday: w.everyday, opening_balance: w.openingBalance }, w.clientKey);
   }
 
   async addPlanned(p: NewPlanned) {
-    await run(
-      this.db.from('planned_items').insert({
-        kind: p.kind, label: p.label.slice(0, 80), amount: p.amount, due_date: p.date, wallet_id: p.walletId,
-        to_wallet_id: p.toWalletId ?? null, certainty: p.kind === 'rentree' ? p.certainty ?? 'attendue' : null,
-        funded_by_income_id: p.fundedByIncomeId ?? null, category: p.category ? p.category.slice(0, 40) : null, source: p.source ?? null,
-      }),
-    );
+    await insertOnce(this.db, 'planned_items', {
+      kind: p.kind, label: p.label.slice(0, 80), amount: p.amount, due_date: p.date, wallet_id: p.walletId,
+      to_wallet_id: p.toWalletId ?? null, certainty: p.kind === 'rentree' ? p.certainty ?? 'attendue' : null,
+      funded_by_income_id: p.fundedByIncomeId ?? null, category: p.category ? p.category.slice(0, 40) : null, source: p.source ?? null,
+    }, p.clientKey);
   }
 
   async recordOperation(op: NewOperation) {
@@ -165,10 +184,10 @@ export class SupabaseRepository implements FinanceRepository {
   }
 
   async addDebt(d: NewDebt) {
-    await run(this.db.from('debts').insert({
+    await insertOnce(this.db, 'debts', {
       direction: d.direction, person: d.person, initial_amount: d.initial, due_date: d.dueDate ?? null, wallet_id: d.walletId ?? null,
       certainty: d.direction === 'on_me_doit' ? d.certainty ?? 'incertaine' : null,
-    }));
+    }, d.clientKey);
   }
 
   async payDebt(p: DebtPaymentInput) {
@@ -186,10 +205,10 @@ export class SupabaseRepository implements FinanceRepository {
   }
 
   async addGoal(g: NewGoal) {
-    await run(this.db.from('goals').insert({
+    await insertOnce(this.db, 'goals', {
       name: g.name, target_amount: g.target, target_date: g.date, pocket_wallet_id: g.pocketWalletId,
       from_wallet_id: g.fromWalletId ?? null, planned_day: g.plannedDay,
-    }));
+    }, g.clientKey);
   }
 
   async updateGoal(id: string, g: NewGoal) {
@@ -226,8 +245,9 @@ export class SupabaseRepository implements FinanceRepository {
   }
 
   async setAvatar(localUri: string, mimeType: string) {
-    const { data: u } = await this.db.auth.getUser();
-    if (!u.user) throw new RefusedError('Reconnectez-vous puis réessayez.');
+    const { data: u, error } = await this.db.auth.getUser();
+    if (error && isNetworkError(error)) throw new ConnectionRequiredError(error);
+    if (!u.user) throw new RefusedError('Votre session a expiré : reconnectez-vous.');
     const ext = mimeType === 'image/png' ? 'png' : mimeType === 'image/webp' ? 'webp' : 'jpg';
     // Nom unique à chaque changement : l'ancienne photo n'est pas resservie depuis un cache.
     const path = `${u.user.id}/profil-${Date.now()}.${ext}`;
@@ -237,11 +257,18 @@ export class SupabaseRepository implements FinanceRepository {
     } catch {
       throw new RefusedError('Impossible de lire cette photo.');
     }
+    if (body.byteLength > 2 * 1024 * 1024) throw new RefusedError('Photo trop lourde (2 Mo au plus).');
     await run(this.db.storage.from('avatars').upload(path, body, { contentType: mimeType, upsert: true }));
-    const { data: old } = await this.db.from('user_settings').select('avatar_path').maybeSingle();
-    await this.saveProfile({ avatarPath: path });
-    const prev = (old as { avatar_path?: string } | null)?.avatar_path;
-    if (prev && prev !== path) await this.db.storage.from('avatars').remove([prev]);
+    try {
+      await this.saveProfile({ avatarPath: path });
+    } catch (e) {
+      await this.db.storage.from('avatars').remove([path]); // pas de photo orpheline
+      throw e;
+    }
+    // Les anciennes photos du dossier sont effacées (au mieux : une coupure ici ne bloque pas le changement).
+    const files = await this.db.storage.from('avatars').list(u.user.id);
+    const old = (files.data ?? []).map((f) => `${u.user!.id}/${f.name}`).filter((x) => x !== path);
+    if (old.length) await this.db.storage.from('avatars').remove(old);
     return path;
   }
 
@@ -273,9 +300,9 @@ export class SupabaseRepository implements FinanceRepository {
   }
 
   async addRecurring(r: NewRecurring) {
-    await run(this.db.from('recurring_rules').insert({
+    await insertOnce(this.db, 'recurring_rules', {
       label: r.label, kind: r.kind, amount: r.amount, day: r.day, start_date: r.start, wallet_id: r.walletId, category: r.category ?? null,
-    }));
+    }, r.clientKey);
   }
 
   async settleOccurrence(x: SettleInput) {
@@ -331,15 +358,21 @@ export class SupabaseRepository implements FinanceRepository {
   }
 
   async deleteAccount() {
+    // La photo de profil n'est pas reliée au compte par la base : on l'efface d'abord (sinon, on ne supprime rien).
+    const { data: u } = await this.db.auth.getUser();
+    if (u.user) {
+      const files = await run(this.db.storage.from('avatars').list(u.user.id));
+      const paths = (files ?? []).map((f) => `${u.user!.id}/${f.name}`);
+      if (paths.length) await run(this.db.storage.from('avatars').remove(paths));
+    }
     await run(this.db.rpc('delete_my_account'));
   }
 
   async addLoan(l: NewLoan) {
-    const row = await run(this.db.from('loans').insert({
+    return insertOnce(this.db, 'loans', {
       label: l.label, lender_type: l.lenderType, principal: l.principal, annual_rate: l.annualRate, months: l.months,
       first_due_date: l.firstDueDate, method: l.method, fees: l.fees, insurance_monthly: l.insuranceMonthly, wallet_id: l.walletId,
-    }).select('id').single());
-    return (row as { id: string }).id;
+    }, l.clientKey);
   }
 
   async recordLoanOperation(o: LoanOperationInput) {

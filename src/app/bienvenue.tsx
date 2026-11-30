@@ -82,7 +82,7 @@ export default function Bienvenue() {
   }
 
   async function finish() {
-    const ok = await w.run(async (repo) => {
+    const ok = await w.run(async (repo, key) => {
       if (!created.current.profile) {
         // (si le serveur n'a pas encore les colonnes du profil, la configuration continue quand même)
         await repo.saveProfile({ firstName, lastName, country, currency }).catch(() => {});
@@ -90,22 +90,23 @@ export default function Bienvenue() {
       }
       for (const a of chosen) {
         if (!created.current.wallets[a.name])
-          created.current.wallets[a.name] = await repo.addWallet({ name: a.name, kind: a.kind, everyday: true, openingBalance: a.balance ?? 0 });
+          created.current.wallets[a.name] = await repo.addWallet({ clientKey: `${key}-c${chosen.indexOf(a)}`, name: a.name, kind: a.kind, everyday: true, openingBalance: a.balance ?? 0 });
       }
       const main = created.current.wallets[salaryAccount] ?? Object.values(created.current.wallets)[0]!;
       if (hasSalary && salary && !created.current.salary) {
-        await repo.addRecurring({ label: 'Salaire', kind: 'rentree', amount: salary, day: payDay, start: firstOf(payDay), walletId: main });
+        await repo.addRecurring({ clientKey: `${key}-sal`, label: 'Salaire', kind: 'rentree', amount: salary, day: payDay, start: firstOf(payDay), walletId: main });
         created.current.salary = true;
       }
       for (const b of bills.filter((x) => x.on && x.amount)) {
         if (created.current.bills.has(b.key)) continue;
-        await repo.addRecurring({ label: b.label, kind: 'sortie', amount: b.amount!, day: b.day, start: firstOf(b.day), walletId: main, category: b.category });
+        await repo.addRecurring({ clientKey: `${key}-${b.key}`, label: b.label, kind: 'sortie', amount: b.amount!, day: b.day, start: firstOf(b.day), walletId: main, category: b.category });
         created.current.bills.add(b.key);
       }
       if (savingGoal && monthlyBills > 0 && !created.current.goal) {
         if (!created.current.wallets['Épargne'])
-          created.current.wallets['Épargne'] = await repo.addWallet({ name: 'Épargne', kind: 'epargne', everyday: false, openingBalance: 0 });
+          created.current.wallets['Épargne'] = await repo.addWallet({ clientKey: `${key}-ep`, name: 'Épargne', kind: 'epargne', everyday: false, openingBalance: 0 });
         await repo.addGoal({
+          clientKey: `${key}-coussin`,
           name: 'Coussin de sécurité', target: monthlyBills * 3, date: addDays(today, 365),
           pocketWalletId: created.current.wallets['Épargne'], fromWalletId: main, plannedDay: Math.min(28, payDay + 1),
         });

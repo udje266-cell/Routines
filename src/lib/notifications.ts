@@ -30,8 +30,9 @@ export async function scheduleReminders(list: Reminder[]): Promise<number> {
   const now = Date.now();
   let n = 0;
   for (const r of list) {
-    // Abidjan = UTC+0 toute l'année : la date civile et l'heure se convertissent directement.
-    const at = new Date(`${r.date}T${String(r.hour).padStart(2, '0')}:00:00Z`);
+    // Heure locale du téléphone (comme la date du jour, todayLocal) : 20 h reste 20 h, dans tous les pays.
+    const [y, m, d] = r.date.split('-').map(Number);
+    const at = new Date(y, m - 1, d, r.hour, 0, 0);
     if (at.getTime() <= now) continue;
     await Notifications.scheduleNotificationAsync({
       identifier: r.id,

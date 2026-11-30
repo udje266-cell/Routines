@@ -61,7 +61,8 @@ function NewDebtForm({ direction, onDone }: { direction: DebtDirection; onDone: 
     const value = parseFcfa(amount);
     if (!person.trim()) return setError('Indiquez la personne.');
     if (!value) return setError('Indiquez le montant.');
-    const ok = await run((repo) => repo.addDebt({
+    const ok = await run((repo, clientKey) => repo.addDebt({
+      clientKey,
       direction, person: person.trim(), initial: value, dueDate: date || undefined, walletId: walletId || undefined,
       certainty: direction === 'on_me_doit' ? certainty : undefined,
     }));

@@ -27,11 +27,22 @@ async function loadRates(base: string): Promise<Rates> {
   } catch {
     // cache illisible : on recharge
   }
-  const res = await fetch(`https://open.er-api.com/v6/latest/${base}`);
-  const d = (await res.json()) as { result?: string; rates?: Record<string, number>; time_last_update_utc?: string };
+  if (!/^[A-Z]{3}$/.test(base)) throw new Error('devise inconnue');
+  // 10 secondes au plus : sinon, message « taux indisponibles » plutôt qu'un chargement sans fin.
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 10_000);
+  let d: { result?: string; rates?: Record<string, unknown>; time_last_update_utc?: string };
+  try {
+    const res = await fetch(`https://open.er-api.com/v6/latest/${encodeURIComponent(base)}`, { signal: ctrl.signal });
+    if (!res.ok) throw new Error('taux indisponibles');
+    d = await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
   if (d.result !== 'success' || !d.rates) throw new Error('taux indisponibles');
-  // On ne garde que les devises proposées (stockage léger).
-  const rates = Object.fromEntries(CODES.filter((c) => d.rates![c]).map((c) => [c, d.rates![c]]));
+  // Seulement des taux valables (nombres finis et positifs), pour les devises proposées.
+  const rates = Object.fromEntries(CODES.map((c) => [c, d.rates![c]]).filter(([, v]) => typeof v === 'number' && Number.isFinite(v) && v > 0)) as Record<string, number>;
+  if (!rates[base]) throw new Error('taux indisponibles');
   const out: Rates = { date: today, updated: d.time_last_update_utc ?? '', rates };
   await SecureStore.setItemAsync(key, JSON.stringify(out)).catch(() => {});
   return out;

@@ -105,8 +105,8 @@ function NewLoan() {
     if (!label.trim()) return w.setError('Donnez un nom au crédit (ex. Prêt moto).');
     // Un réessai après coupure ne recrée pas le crédit : on garde l'identifiant obtenu.
     if (!createdId.current) {
-      const ok = await w.run(async (r) => {
-        createdId.current = await r.addLoan({ ...loan, label: label.trim() });
+      const ok = await w.run(async (r, k) => {
+        createdId.current = await r.addLoan({ ...loan, label: label.trim(), clientKey: k });
       });
       if (!ok) return;
     }

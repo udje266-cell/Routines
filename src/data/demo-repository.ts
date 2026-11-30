@@ -1,5 +1,5 @@
 import {
-  addDays, checkPayment, progressOf, statusAfterPayments,
+  addDays, checkPayment, ruleOccurrences, progressOf, statusAfterPayments,
   type CategoryCap, type CivilDate, type CycleSettings, type IntentRecord, type LoanRecord, type OccurrenceOverride, type RecurringRule, type Debt, type Operation, type PlannedItem, type SavingsGoal, type Wallet, type Profile,
 } from '@/domain';
 
@@ -101,6 +101,11 @@ export class DemoRepository implements FinanceRepository {
       id: 'demo-fonds', name: 'Fonds d’urgence', target: 255_000, date: addDays(today, 365), pocketWalletId: 'demo-ep',
       fromWalletId: 'demo-wave', plannedDay: 28, status: 'actif', movements: [{ id: 'demo-m0', amount: 15_000, date: addDays(start, -40) }],
     }];
+  }
+
+  /** Mêmes règles que le serveur : versements, règlements et crédits depuis un compte du quotidien. */
+  private everyday(walletId?: string) {
+    if (!this.wallets.find((w) => w.id === walletId)?.everyday) throw new RefusedError('Choisissez un portefeuille du quotidien.');
   }
 
   private settledPlanned = new Map<string, PlannedItem & { full: boolean }>();
@@ -233,7 +238,10 @@ export class DemoRepository implements FinanceRepository {
 
   async setDebtStatus(debtId: string, status: 'annulee' | 'remise') {
     const d = this.debts.find((x) => x.id === debtId);
-    if (d) d.status = status;
+    if (!d) return;
+    if (d.status === 'annulee' || d.status === 'remise') throw new RefusedError('Cette dette est close : créez-en une nouvelle si besoin.');
+    if (status === 'annulee' && d.payments.length) throw new RefusedError('Des remboursements existent : annulez-les d’abord, ou choisissez « pardonnée ».');
+    d.status = status;
   }
 
   async addGoal(g: NewGoal) {
@@ -248,9 +256,9 @@ export class DemoRepository implements FinanceRepository {
   }
 
   async deleteGoal(id: string) {
-    // Les mouvements restent des transferts ordinaires : l'argent reste sur le compte d'épargne.
-    for (const o of this.ops) if (o.goalId === id) o.goalId = undefined;
-    this.goals = this.goals.filter((g) => g.id !== id);
+    const g = this.goals.find((x) => x.id === id);
+    if (g && progressOf(g) !== 0) throw new RefusedError(`Retirez d’abord les ${progressOf(g)} F de cet objectif, puis effacez-le.`);
+    this.goals = this.goals.filter((x) => x.id !== id);
   }
 
   async moveGoal(m: GoalMovementInput) {
@@ -258,6 +266,7 @@ export class DemoRepository implements FinanceRepository {
     const g = this.goals.find((x) => x.id === m.goalId);
     if (!g) throw new RefusedError('Objectif introuvable');
     if (!m.withdraw && g.status !== 'actif') throw new RefusedError('Cet objectif n’est plus actif.');
+    this.everyday(m.walletId);
     if (m.withdraw && m.amount > progressOf(g)) throw new RefusedError(`Retrait supérieur à l’épargne (${progressOf(g)} F)`);
     this.apply({
       id: `op-${m.clientKey}`, kind: 'transfert', amount: m.amount, date: m.date, goalId: g.id,
@@ -294,7 +303,8 @@ export class DemoRepository implements FinanceRepository {
   async updateOperation(id: string, p: OperationPatch) {
     const o = this.editable(id);
     // Comme le serveur : une opération liée se corrige depuis sa dette, son crédit, son objectif ou sa facture.
-    if (o.goalId || o.recurring || o.loanId) throw new RefusedError('Opération liée : supprimez-la puis ressaisissez-la si besoin.');
+    if (o.goalId || o.recurring || o.loanId || o.plannedItemId) throw new RefusedError('Opération liée : supprimez-la puis ressaisissez-la si besoin.');
+    if (o.kind !== 'transfert') this.everyday(p.walletId);
     this.unapply(id);
     this.apply({ ...o, amount: p.amount, date: p.date, label: p.label, category: p.category, walletId: p.walletId });
   }
@@ -330,6 +340,7 @@ export class DemoRepository implements FinanceRepository {
   }
 
   async addRecurring(r: NewRecurring) {
+    this.everyday(r.walletId);
     this.rules.push({ ...r, id: this.id(), overrides: {}, settled: [] });
   }
 
@@ -338,6 +349,9 @@ export class DemoRepository implements FinanceRepository {
     const r = this.rules.find((y) => y.id === x.ruleId);
     if (!r) throw new RefusedError('Dépense mensuelle introuvable');
     if (r.settled.includes(x.original)) throw new RefusedError('Cette échéance est déjà réglée.');
+    if (!ruleOccurrences(r, x.original, x.original).some((o) => o.original === x.original))
+      throw new RefusedError('Cette date n’est pas une échéance de la dépense mensuelle.');
+    this.everyday(x.walletId);
     this.apply({
       id: `op-${x.clientKey}`, kind: r.kind, walletId: x.walletId, amount: x.amount, date: x.date, label: r.label, category: r.category,
       incomeType: r.kind === 'rentree' ? 'principal' : undefined, recurring: { ruleId: r.id, original: x.original },
@@ -365,7 +379,10 @@ export class DemoRepository implements FinanceRepository {
 
   async updateRecurring(ruleId: string, p: { label: string; amount: number; day: number; walletId: string; category?: string }) {
     const r = this.rules.find((y) => y.id === ruleId);
-    if (r) Object.assign(r, p);
+    if (!r) return;
+    this.everyday(p.walletId);
+    if (p.day !== r.day && r.settled.length) throw new RefusedError('Des mois sont déjà payés : changez le jour à partir du prochain mois.');
+    Object.assign(r, p);
   }
 
   async deleteRecurring(ruleId: string) {
@@ -408,6 +425,7 @@ export class DemoRepository implements FinanceRepository {
   }
 
   async deletePlanned(id: string) {
+    if (this.ops.some((o) => o.plannedItemId === id)) throw new RefusedError('Un paiement est lié à cette échéance : annulez-le d’abord (« Je ne l’ai pas reçu »).');
     this.planned = this.planned.filter((p) => p.id !== id);
   }
 
@@ -427,6 +445,7 @@ export class DemoRepository implements FinanceRepository {
     const l = this.loans.find((x) => x.id === o.loanId);
     if (!l) throw new RefusedError('Crédit introuvable');
     if (l.status === 'solde') throw new RefusedError('Ce crédit est déjà soldé.');
+    this.everyday(o.walletId);
     if (o.installment && o.installment > l.months) throw new RefusedError('Échéance inexistante.');
     const early = l.extras.reduce((s, e) => s + e.amount, 0);
     if (o.installment === null && early + o.amount > l.principal)

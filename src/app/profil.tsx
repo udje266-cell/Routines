@@ -1,3 +1,4 @@
+import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -29,10 +30,16 @@ function ProfilForm() {
   const photo = useWrite('photo');
 
   async function pickPhoto() {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.6 });
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8, exif: false });
     if (r.canceled || !r.assets[0]) return;
-    const a = r.assets[0];
-    if (await photo.run((repo) => repo.setAvatar(a.uri, a.mimeType ?? 'image/jpeg'))) notify('Photo de profil mise à jour');
+    // Photo réduite et réencodée en JPEG : plus légère, et sans ses métadonnées (dont la position GPS).
+    let uri: string;
+    try {
+      uri = (await manipulateAsync(r.assets[0].uri, [{ resize: { width: 512 } }], { compress: 0.7, format: SaveFormat.JPEG })).uri;
+    } catch {
+      return photo.setError('Impossible de préparer cette photo.');
+    }
+    if (await photo.run((repo) => repo.setAvatar(uri, 'image/jpeg'))) notify('Photo de profil mise à jour');
   }
 
   async function save() {

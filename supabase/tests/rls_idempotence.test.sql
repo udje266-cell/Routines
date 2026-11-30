@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(9);
+select plan(10);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'awa@test.local'),
@@ -28,7 +28,7 @@ select is((select amount from public.planned_items), 15000::bigint, 'un règleme
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}';
 select is((select count(*)::int from public.wallets), 0, 'B ne lit pas les portefeuilles de A');
 select is((select count(*)::int from public.operations), 0, 'B ne lit pas les opérations de A');
-update public.wallets set name = 'piraté' where id = '10000000-0000-0000-0000-00000000000a';
+select throws_ok($$ update public.wallets set name = 'piraté' where id = '10000000-0000-0000-0000-00000000000a' $$, '42501', null, 'B ne peut pas modifier un compte (modification directe interdite)');
 select throws_ok($$ select public.record_operation('cle-b-000001', 'sortie', '10000000-0000-0000-0000-00000000000a', 1000, '2026-11-12') $$,
   '23503', null, 'B ne peut pas écrire sur le portefeuille de A');
 

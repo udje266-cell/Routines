@@ -1,13 +1,15 @@
 import type { AmortizationMethod, CategoryCap, Certainty, LenderType, CivilDate, CycleSettings, OccurrenceOverride, DebtDirection, Francs, PlannedItem, Profile, Snapshot, WalletKind } from '@/domain';
 
 export interface NewWallet {
+  /** Clé d'opération : un réessai après coupure ne crée rien en double. */
+  clientKey?: string;
   name: string;
   kind: WalletKind;
   everyday: boolean;
   openingBalance: Francs;
 }
 
-export type NewPlanned = Omit<PlannedItem, 'id'>;
+export type NewPlanned = Omit<PlannedItem, 'id'> & { clientKey?: string };
 
 export interface NewOperation {
   /** Clé stable de l'intention d'écriture : la même clé ne crée jamais deux opérations. */
@@ -25,6 +27,8 @@ export interface NewOperation {
 }
 
 export interface NewDebt {
+  /** Clé d'opération : un réessai après coupure ne crée rien en double. */
+  clientKey?: string;
   direction: DebtDirection;
   person: string;
   initial: Francs;
@@ -34,6 +38,8 @@ export interface NewDebt {
 }
 
 export interface NewGoal {
+  /** Clé d'opération : un réessai après coupure ne crée rien en double. */
+  clientKey?: string;
   name: string;
   target: Francs;
   date: CivilDate;
@@ -154,6 +160,8 @@ export interface FinanceRepository {
 }
 
 export interface NewLoan {
+  /** Clé d'opération : un réessai après coupure ne crée rien en double. */
+  clientKey?: string;
   label: string;
   lenderType: LenderType;
   principal: Francs;
@@ -176,6 +184,8 @@ export interface LoanOperationInput {
 }
 
 export interface NewRecurring {
+  /** Clé d'opération : un réessai après coupure ne crée rien en double. */
+  clientKey?: string;
   label: string;
   kind: 'sortie' | 'rentree';
   amount: Francs;

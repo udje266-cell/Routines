@@ -109,7 +109,7 @@ function AjouterForm() {
       switch (type) {
         case 'portefeuille': {
           const o = name.trim() ? { name: name.trim(), kind } : accountOptions[0];
-          await repo.addWallet({ name: o.name, kind: o.kind, everyday: o.kind !== 'epargne', openingBalance: amount });
+          await repo.addWallet({ clientKey, name: o.name, kind: o.kind, everyday: o.kind !== 'epargne', openingBalance: amount });
           return;
         }
         case 'depense':
@@ -118,13 +118,13 @@ function AjouterForm() {
           // Première fois : ce mois-ci si le jour n'est pas encore passé, sinon le mois prochain.
           const first = `${today.slice(0, 8)}01`;
           const start = day >= Number(today.slice(8)) ? first : `${addDays(first, 31).slice(0, 8)}01`;
-          return repo.addRecurring({ label, kind: monthlyKind, amount, day, start, walletId, category: monthlyKind === 'sortie' ? category : undefined });
+          return repo.addRecurring({ clientKey, label, kind: monthlyKind, amount, day, start, walletId, category: monthlyKind === 'sortie' ? category : undefined });
         }
         case 'tontine': {
           const first = `${today.slice(0, 8)}01`;
           const start = day >= Number(today.slice(8)) ? first : `${addDays(first, 31).slice(0, 8)}01`;
-          await repo.addRecurring({ label, kind: 'sortie', amount, day, start, walletId, category: 'Famille' });
-          if (tourAmount) await repo.addPlanned({ kind: 'rentree', label: `${label} : mon tour`, amount: tourAmount, date: tourDate, walletId, certainty: 'attendue', source: 'revenu' });
+          await repo.addRecurring({ clientKey, label, kind: 'sortie', amount, day, start, walletId, category: 'Famille' });
+          if (tourAmount) await repo.addPlanned({ clientKey: `${clientKey}-tour`, kind: 'rentree', label: `${label} : mon tour`, amount: tourAmount, date: tourDate, walletId, certainty: 'attendue', source: 'revenu' });
           return;
         }
         case 'solde':
@@ -136,7 +136,7 @@ function AjouterForm() {
         case 'revenu':
           return repo.recordOperation({ clientKey, kind: 'rentree', walletId, amount, date, label, incomeType });
         default:
-          return repo.addPlanned({ kind: type, label, amount, date, walletId, certainty: type === 'rentree' ? sure : undefined, source: type === 'rentree' ? 'revenu' : 'facture',
+          return repo.addPlanned({ clientKey, kind: type, label, amount, date, walletId, certainty: type === 'rentree' ? sure : undefined, source: type === 'rentree' ? 'revenu' : 'facture',
             category: type === 'sortie' ? category : undefined });
       }
     }, { type, name, kind, amount, date, walletId, category, incomeType, sure, day, toWalletId, fee, monthlyKind, tourDate, tourAmount });

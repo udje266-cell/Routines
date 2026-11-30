@@ -119,7 +119,7 @@ function NewGoalForm({ onDone, defaults, goal }: { onDone: () => void; defaults:
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return setError('Choisissez une date.');
     if (!(d >= 1 && d <= 31)) return setError('Jour de versement entre 1 et 31.');
     const g = { name: name.trim(), target: value, date, pocketWalletId: pocket, fromWalletId: from || undefined, plannedDay: d };
-    if (await run((repo) => (goal ? repo.updateGoal(goal.id, g) : repo.addGoal(g)), g)) onDone();
+    if (await run((repo, clientKey) => (goal ? repo.updateGoal(goal.id, g) : repo.addGoal({ ...g, clientKey })), g)) onDone();
   }
 
   return (
@@ -161,11 +161,11 @@ function GoalCard({ goal, capacity }: { goal: SavingsGoal; capacity: number }) {
     amount && open && mv.run((repo, clientKey) => repo.moveGoal({ clientKey, goalId: goal.id, walletId, amount, date: snapshot!.today, withdraw: open === 'retirer' }))
       .then((ok) => { if (ok) { setAmount(null); setOpen(null); } });
 
-  const remove = () => confirmAction('Effacer cet objectif ?',
-    progress > 0
-      ? `« ${goal.name} » sera effacé. Les ${formatFcfa(progress)} déjà mis de côté restent sur votre compte d’épargne : retirez-les d’abord si vous voulez les récupérer.`
-      : `« ${goal.name} » sera effacé, ainsi que ses versements prévus.`,
-    'Effacer', () => { void del.run((r) => r.deleteGoal(goal.id)); });
+  // Un objectif qui contient de l'argent se vide d'abord (« Retirer »), sinon l'épargne perdrait son lien.
+  const remove = () => progress > 0
+    ? del.setError(`Retirez d’abord les ${formatFcfa(progress)} de « ${goal.name} » (bouton « Retirer de l’argent »), puis effacez-le.`)
+    : confirmAction('Effacer cet objectif ?', `« ${goal.name} » sera effacé, ainsi que ses versements prévus.`, 'Effacer',
+      () => { void del.run((r) => r.deleteGoal(goal.id)); });
 
   if (editing) return <NewGoalForm goal={goal} defaults={null} onDone={() => setEditing(false)} />;
 
