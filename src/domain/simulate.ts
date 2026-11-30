@@ -1,4 +1,5 @@
 import { addDays, type CivilDate } from './dates';
+import { budgetReserves } from './plan-mois';
 import { dailyMinimum, forecast, type Forecast } from './forecast';
 import type { Francs } from './money';
 import { categoryStatus, cycleBounds } from './cycle';
@@ -78,10 +79,11 @@ function firstAddedShortfall(base: Forecast, scen: Forecast, key: string, onlyNe
   return null;
 }
 
-function check(snap: Snapshot, view: 'standard' | 'prudente', p: PurchaseInput): Shortfall | null {
+function check(snap: Snapshot, view: 'standard' | 'prudente', p: PurchaseInput, reserves: PlannedItem[] = []): Shortfall | null {
   if (p.date < snap.today) throw new Error("La date d'achat est passée.");
-  const base = forecast(snap, view);
-  const scen = forecast(snap, view, [purchaseItem(p)]);
+  // Mêmes réserves que l'accueil (part des dettes, sorties avant la paie…).
+  const base = forecast(snap, view, reserves);
+  const scen = forecast(snap, view, [...reserves, purchaseItem(p)]);
   const onlyNew = view === 'prudente' ? p.date : undefined;
   const w = firstAddedShortfall(base, scen, p.walletId, onlyNew);
   const wallet = snap.wallets.find((x) => x.id === p.walletId);
@@ -96,10 +98,11 @@ export function simulatePurchase(snap: Snapshot, p: PurchaseInput): SimulationRe
   if (!Number.isSafeInteger(p.amount) || p.amount <= 0) throw new Error('Montant invalide.');
   if (!snap.wallets.some((w) => w.id === p.walletId)) throw new Error('Portefeuille inconnu.');
 
-  const shortfall = check(snap, 'standard', p);
+  const reserves = budgetReserves(snap);
+  const shortfall = check(snap, 'standard', p, reserves);
   let dependsOn: SimulationResult['dependsOn'] = null;
   if (!shortfall) {
-    const prudent = check(snap, 'prudente', p);
+    const prudent = check(snap, 'prudente', p, reserves);
     if (prudent) {
       const std = forecast(snap, 'standard');
       const incomes = std.events
@@ -120,7 +123,7 @@ export function simulatePurchase(snap: Snapshot, p: PurchaseInput): SimulationRe
   if (shortfall) {
     const end = forecast(snap, 'standard').to;
     for (let d = addDays(p.date, 1); d <= end; d = addDays(d, 1)) {
-      if (!check(snap, 'standard', { ...p, date: d })) {
+      if (!check(snap, 'standard', { ...p, date: d }, reserves)) {
         alternativeDate = d;
         break;
       }

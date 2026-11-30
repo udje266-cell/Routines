@@ -4,7 +4,7 @@ import { currentCycle, categoryStatus } from './cycle';
 import { formatDateFr } from './dates';
 import { forecast } from './forecast';
 import { monthPlan } from './plan-mois';
-import { formatFcfa, type Francs } from './money';
+import { currencyCode, formatFcfa, threshold, type Francs } from './money';
 import { goalSchedule } from './objectifs';
 import { PLACEMENTS, futureValue } from './placements';
 import { incomeStats } from './revenus';
@@ -52,7 +52,11 @@ export function advise(snap: Snapshot): Advice[] {
   const possible = mp.budget.goals.possible + mp.budget.save;
   const possibleTxt = shortage
     ? ' Ce mois-ci, rien n’est possible : l’argent manque déjà pour vos factures.'
-    : possible > 0 ? ` Ce mois-ci, votre budget permet ${formatFcfa(possible)}.` : ' Ce mois-ci, votre budget ne laisse rien de libre : commencez par une petite somme dès qu’une rentrée arrive.';
+    : possible > 0
+      ? ` Ce mois-ci, votre budget permet ${formatFcfa(possible)}${mp.budget.goals.possible > 0 ? ` (dont ${formatFcfa(mp.budget.goals.possible)} déjà prévus pour vos objectifs)` : ''}.`
+      : mp.budget.capacity > 0
+        ? ` Ce mois-ci, vous pourriez mettre de côté jusqu’à ${formatFcfa(mp.budget.capacity)}.`
+        : ' Ce mois-ci, votre budget ne laisse rien de libre : commencez par une petite somme dès qu’une rentrée arrive.';
   if (shortage) {
     out.push({
       id: 'manque', priority: 1, title: `Manque prévu à partir du ${formatDateFr(shortage.date)}`,
@@ -93,7 +97,7 @@ export function advise(snap: Snapshot): Advice[] {
       action: { label: 'Voir mes crédits', href: '/credits' },
     });
   for (const l of (snap.loans ?? []).filter((x) => x.status === 'en_cours')) {
-    if (l.annualRate > USURY_CAPS[l.lenderType])
+    if (currencyCode() === 'XOF' && l.annualRate > USURY_CAPS[l.lenderType])
       out.push({
         id: `usure-${l.id}`, priority: 1, title: `${l.label} : taux au-dessus du plafond légal`,
         detail: `${Math.round(l.annualRate * 1000) / 10} % pour un plafond de ${USURY_CAPS[l.lenderType] * 100} %. Demandez des explications au prêteur et, si besoin, à la BCEAO.`,
@@ -146,7 +150,7 @@ export function advise(snap: Snapshot): Advice[] {
       impact: { label: 'dépassement', amount: -c.left },
       action: { label: 'Enveloppes', href: '/enveloppes' },
     });
-  for (const t of categoryTrends(snap.operations ?? [], snap.today).filter((x) => x.change !== null && x.change > 0.3 && x.current >= 5_000).slice(0, 2))
+  for (const t of categoryTrends(snap.operations ?? [], snap.today).filter((x) => x.change !== null && x.change > 0.3 && x.current >= threshold(5_000)).slice(0, 2))
     out.push({
       id: `hausse-${t.category}`, priority: 2, title: `${t.category} en hausse de ${Math.round(t.change! * 100)} %`,
       detail: `${formatFcfa(t.current)} depuis le début du mois, contre ${formatFcfa(t.sameDayAverage)} à la même date les mois précédents${t.smallCount >= 5 ? `, dont ${t.smallCount} petites dépenses` : ''}.`,
@@ -164,7 +168,8 @@ export function advise(snap: Snapshot): Advice[] {
       });
   }
   const idle = savings - r.fixedCharges * 3;
-  if (idle >= 100_000 && !shortage && !out.some((a) => a.priority === 1)) {
+  // Placements et plafond de l'usure : repères de la zone UEMOA (F CFA de l'Ouest) seulement.
+  if (idle >= threshold(100_000) && currencyCode() === 'XOF' && !shortage && !out.some((a) => a.priority === 1)) {
     const best = PLACEMENTS.find((p) => p.id === 'titres_publics')!;
     out.push({
       id: 'placer', priority: 3, title: 'Faire travailler l’épargne au-delà du fonds d’urgence',

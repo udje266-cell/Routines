@@ -65,3 +65,17 @@ export function parseFcfa(text: string): Francs | null {
   if (!/^\d{1,12}$/.test(clean)) return null;
   return Number(clean);
 }
+
+/** Valeur approximative de 1 F CFA dans chaque devise (ordre de grandeur, pour les seuils seulement). */
+const PER_CFA: Record<string, number> = {
+  XOF: 1, XAF: 1, GNF: 14.7, CDF: 3.9, MGA: 7.5, KMF: 0.75, MAD: 0.0168, TND: 0.0052, DZD: 0.22, GHS: 0.0197, NGN: 2.26,
+  KES: 0.22, RWF: 2.4, HTG: 0.22, EUR: 0.001524, USD: 0.00167, CAD: 0.00238, CHF: 0.0014, GBP: 0.0013,
+};
+
+/** Un seuil pensé en F CFA (ex. « une grosse dépense, c'est 20 000 F »), converti dans la devise du compte et arrondi. */
+export function threshold(cfa: Francs, code: string = current): Francs {
+  const v = cfa * (PER_CFA[code] ?? 1);
+  if (v < 1) return 1;
+  const p = 10 ** Math.max(0, Math.floor(Math.log10(v)));
+  return Math.max(1, Math.round(v / p) * p);
+}

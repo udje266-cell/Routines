@@ -1,7 +1,8 @@
 import { segmentsOf } from './budget';
 import { addDays, type CivilDate } from './dates';
 import { forecast } from './forecast';
-import type { Francs } from './money';
+import { budgetReserves } from './plan-mois';
+import { threshold, type Francs } from './money';
 import { incomeStats } from './revenus';
 import type { PlannedItem, Snapshot } from './types';
 
@@ -29,16 +30,17 @@ export interface ProjectPlan {
 const dayCount = (a: CivilDate, b: CivilDate) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000) + 1;
 
 /** Grosses dépenses prévues à la main dans les 3 prochains mois (hors factures de chaque mois). */
-export function projectItems(snap: Snapshot, min: Francs = 20_000): PlannedItem[] {
+export function projectItems(snap: Snapshot, min: Francs = threshold(20_000)): PlannedItem[] {
   const last = addDays(snap.today, 95);
   return snap.planned
     .filter((p) => p.kind === 'sortie' && p.amount >= min && p.date >= snap.today && p.date <= last)
     .sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
-export function projectPlan(snap: Snapshot, item: PlannedItem): ProjectPlan {
+export function projectPlan(snap: Snapshot, item: PlannedItem, reserves: PlannedItem[] = []): ProjectPlan {
   const horizon = dayCount(snap.today, item.date) + 1;
-  const fc = forecast(snap, 'standard', [], Math.max(horizon, 2));
+  // Mêmes réserves que l'accueil (dettes, sorties avant la paie…) : les deux disent toujours la même chose.
+  const fc = forecast(snap, 'standard', reserves, Math.max(horizon, 2));
   const upTo = fc.events.filter((e) => e.date <= item.date);
   // Le plus bas d'ici la date du projet, sans aucune dépense du quotidien.
   const low = upTo.reduce((m, e) => Math.min(m, e.total), fc.start.total);
@@ -57,7 +59,7 @@ export function projectPlan(snap: Snapshot, item: PlannedItem): ProjectPlan {
   if (missing > 0 || perDay < usualPerDay) {
     const moved = { ...snap, planned: snap.planned.filter((p) => p.id !== item.id) };
     for (let d = addDays(item.date, 1); d <= addDays(snap.today, 95); d = addDays(d, 1)) {
-      const f = forecast(moved, 'standard', [{ ...item, date: d }], dayCount(snap.today, d) + 1);
+      const f = forecast(moved, 'standard', [...reserves, { ...item, date: d }], dayCount(snap.today, d) + 1);
       const lo = f.events.filter((e) => e.date <= d).reduce((m, e) => Math.min(m, e.total), f.start.total);
       if (lo - usualPerDay * dayCount(snap.today, d) >= 0) {
         feasibleOn = d;
@@ -70,7 +72,10 @@ export function projectPlan(snap: Snapshot, item: PlannedItem): ProjectPlan {
 }
 
 export function projectPlans(snap: Snapshot): ProjectPlan[] {
-  return projectItems(snap).slice(0, 3).map((p) => projectPlan(snap, p));
+  const items = projectItems(snap).slice(0, 3);
+  if (!items.length) return [];
+  const reserves = budgetReserves(snap);
+  return items.map((p) => projectPlan(snap, p, reserves));
 }
 
 /** Le conseil, en phrases simples. */

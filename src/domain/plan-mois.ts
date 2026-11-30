@@ -122,7 +122,12 @@ export function monthPlan(snap: Snapshot, anyDayOfMonth: CivilDate = snap.today)
   // Dettes que je dois et qui ne sont pas déjà dans le mois : sans date, sans compte choisi, ou à rembourser plus tard.
   // Le banquier prudent rembourse avant d'épargner : on réserve chaque mois la part nécessaire.
   const alreadyPlanned = new Set(all.filter((e) => e.planned?.source === 'dette').map((e) => e.planned!.id));
-  const debts = debtShares(snap.debts ?? [], start, end, (d) => alreadyPlanned.has(`dette-${d.id}`));
+  // (une dette datée d'ici la prochaine paie est déjà dans la prévision : pas de part en plus)
+  const payHorizon = snap.today.slice(0, 7) === start.slice(0, 7)
+    ? (allPlanned(snap).filter((p) => p.kind === 'rentree' && p.recurring && p.date > end && p.date <= addDays(end, 45)).map((p) => addDays(p.date, -1)).sort()[0] ?? end)
+    : end;
+  const hasWallet = snap.wallets.some((w) => w.everyday);
+  const debts = debtShares(snap.debts ?? [], start, end, (d) => alreadyPlanned.has(`dette-${d.id}`) || (!!d.dueDate && hasWallet && d.dueDate <= payHorizon));
   const debtReserve = debts.reduce((s, d) => s + d.thisMonth, 0);
   // Visibles dans le calendrier (déjà comptés à part ou pas comptés du tout) : argent « pas sûr » à sa date,
   // part du mois des dettes sans date (ou dues plus tard) le jour même, pour ne rien oublier.
@@ -147,15 +152,27 @@ export function monthPlan(snap: Snapshot, anyDayOfMonth: CivilDate = snap.today)
   const mainIncome = incoming.find((e) => e.planned!.recurring) ?? [...incoming].sort((a, b) => b.amount - a.amount)[0];
   const saveOn = mainIncome?.planned ? (mainIncome.planned.date < snap.today ? snap.today : mainIncome.planned.date) : snap.today;
 
-  // Fin du mois : ce qu'il faut garder pour les sorties du début du mois suivant (avant la paie).
+  // Le budget ne vaut que pour le mois en cours (un mois futur n'affiche que son calendrier).
   const current = snap.today.slice(0, 7) === start.slice(0, 7);
   const outlook = current ? monthEndOutlook(snap) : null;
-  const keepForNext = outlook ? outlook.earlyNext.total : 0;
-  // Vie courante : la moyenne des dépenses du quotidien des 30 derniers jours, pour les jours qui restent.
+  // L'argent doit tenir de paie à paie : le budget va jusqu'à la veille de la prochaine paie après la fin du mois
+  // (les factures et dettes d'ici là sont dans la prévision). Sans paie connue : fin du mois, en gardant les
+  // sorties du début du mois suivant.
+  const nextPay = current
+    ? allPlanned(snap).filter((p) => p.kind === 'rentree' && p.recurring && p.date > end && p.date <= addDays(end, 45)).sort((a, b) => (a.date < b.date ? -1 : 1))[0]
+    : undefined;
+  const budgetEnd = nextPay ? addDays(nextPay.date, -1) : end;
+  const keepForNext = nextPay
+    ? allPlanned(snap).filter((p) => p.kind === 'sortie' && p.date === nextPay.date).reduce((s, p) => s + p.amount, 0) // payées avant l'arrivée du salaire
+    : outlook ? outlook.earlyNext.total : 0;
+  // Vie courante : la moyenne des dépenses du quotidien des 30 derniers jours (au moins 25 % du revenu sans historique).
   const recent = (snap.operations ?? []).filter((o) => o.kind === 'sortie' && !o.debtId && !o.loanId && !o.recurring && !o.plannedItemId && o.date > addDays(snap.today, -30) && o.date <= snap.today);
-  const daysToEnd = Math.max(1, Math.round((Date.parse(end) - Date.parse(snap.today)) / 86_400_000) + 1);
-  const living = Math.round((recent.reduce((s, o) => s + o.amount, 0) / 30) * daysToEnd);
-  const budget = dailyBudget(snap, { end, recommended: rec, debtReserve, nextMonth: keepForNext, saveOn, saveFundedBy: mainIncome?.planned?.id, living });
+  const daysToEnd = Math.max(1, Math.round((Date.parse(budgetEnd) - Date.parse(snap.today)) / 86_400_000) + 1);
+  const perDayLiving = recent.length ? recent.reduce((s, o) => s + o.amount, 0) / 30 : (0.25 * Math.max(st.mainMonthly, income)) / 30;
+  const living = Math.round(perDayLiving * daysToEnd);
+  const budget = current
+    ? dailyBudget(snap, { end: budgetEnd, recommended: rec, debtReserve, nextMonth: keepForNext, saveOn, saveFundedBy: mainIncome?.planned?.id, living })
+    : emptyBudget(end, saveOn);
   const { save, shortage } = budget;
   const cashGap: SavingAdvice['cashGap'] = shortage;
   const segs = budget.segments;
@@ -164,7 +181,8 @@ export function monthPlan(snap: Snapshot, anyDayOfMonth: CivilDate = snap.today)
   const jm = (d: CivilDate) => `${d.slice(8)}-${d.slice(5, 7)}`;
 
   const steps: string[] = [];
-  if (incoming.length === 0 && expenses === 0 && debtTotal === 0 && all.length === 0) {
+  const empty = incoming.length === 0 && expenses === 0 && debtTotal === 0 && all.length === 0 && !(snap.recurring ?? []).length;
+  if (empty) {
     steps.push('Ajoutez votre salaire et vos factures du mois (ou touchez un jour du calendrier) : le plan se remplira tout seul.');
   }
   const debtLines = [
@@ -202,17 +220,24 @@ export function monthPlan(snap: Snapshot, anyDayOfMonth: CivilDate = snap.today)
     }
   }
   // Ce qu'on peut dépenser, période par période (le même calcul que « Je peux dépenser aujourd’hui »).
-  if (segs.length > 1) {
+  if (empty) {
+    // rien à calculer tant que rien n'est saisi
+  } else if (segs.length > 1) {
     segs.slice(0, 3).forEach((g, k) => steps.push(k === 0
       ? `Jusqu’au ${jm(g.until)} : au plus ${F(g.perDay)} par jour pour vivre (nourriture, transport, sorties).`
-      : `Du ${jm(g.from)} au ${jm(g.until)} : au plus ${F(g.perDay)} par jour.`));
+      : g.from === g.until ? `Le ${jm(g.from)} : au plus ${F(g.perDay)}.` : `Du ${jm(g.from)} au ${jm(g.until)} : au plus ${F(g.perDay)} par jour.`));
   } else if (segs.length === 1) {
-    steps.push(`Jusqu’à la fin du mois : au plus ${F(segs[0].perDay)} par jour pour vivre (nourriture, transport, sorties).`);
+    steps.push(`Jusqu’au ${jm(segs[0].until)}${nextPay ? ' (veille de votre paie)' : ''} : au plus ${F(segs[0].perDay)} par jour pour vivre (nourriture, transport, sorties).`);
   }
   if (spentSoFar > 0) steps.push(`Vous avez déjà dépensé ${F(spentSoFar)} au quotidien ce mois-ci.`);
-  if (outlook && keepForNext > 0) {
-    steps.push(`Gardez ${F(keepForNext)} pour le début du mois prochain (${outlook.earlyNext.items.slice(0, 2).map((i) => i.label).join(', ')}) : ce montant est déjà retiré de vos limites par jour.`);
+  if (outlook && outlook.earlyNext.items.length && nextPay) {
+    const names = outlook.earlyNext.items.map((x) => x.label);
+    steps.push(`Votre argent doit tenir jusqu’à votre paie du ${jm(nextPay.date)} : les factures du début du mois prochain (${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''}) sont déjà comptées dans ces limites.`);
+  } else if (outlook && keepForNext > 0) {
+    const names = outlook.earlyNext.items.map((x) => x.label);
+    steps.push(`Gardez ${F(keepForNext)} pour le début du mois prochain (${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''}) : ce montant est déjà retiré de vos limites par jour.`);
   }
+
 
   return { start, end, days, income, expenses, savingsPlanned, debtReserve, debtPayments, debtTotal, debts, left, budget, living,
     advice: { save, saveOn, perDay, steps, shortBy: Math.max(0, -left), cashGap } };
@@ -221,7 +246,7 @@ export function monthPlan(snap: Snapshot, anyDayOfMonth: CivilDate = snap.today)
 export interface MonthEndOutlook {
   /** Dernier jour du mois en cours. */
   end: CivilDate;
-  /** Ce que vous aurez en tout ce jour-là (comptes du quotidien et épargne), d'après les prévisions. */
+  /** Ce que vous aurez ce jour-là sur vos comptes du quotidien, d'après les prévisions. */
   endBalance: Francs;
   /** Le plus bas d'ici la fin du mois. */
   lowest: { date: CivilDate; total: Francs } | null;
@@ -251,4 +276,18 @@ export function monthEndOutlook(snap: Snapshot, view: 'standard' | 'prudente' = 
   const items = after.filter((e) => e.item.kind === 'sortie' && e.date <= until).map((e) => e.item);
   const total = items.reduce((s, i) => s + i.amount, 0);
   return { end, endBalance, lowest, earlyNext: { until, items, total, payday }, free: endBalance - total };
+}
+
+/** Budget vide (mois futur : seul le calendrier est affiché). */
+function emptyBudget(end: CivilDate, saveOn: CivilDate): DailyBudget {
+  return { today: 0, segments: [], shortage: null, savingsPaused: false, save: 0, saveOn, goals: { planned: 0, possible: 0 }, capacity: 0, reserves: { debts: 0, nextMonth: 0 }, end, items: [] };
+}
+
+/**
+ * Ce que l'accueil garde de côté (part des dettes, sorties avant la paie, versement d'objectif ajusté), sous forme
+ * de sorties prévues : « Mes projets » et « Tester un achat » les comptent aussi, pour dire la même chose que l'accueil.
+ * L'épargne conseillée en plus n'y est pas : un achat peut passer avant elle.
+ */
+export function budgetReserves(snap: Snapshot): PlannedItem[] {
+  return monthPlan(snap).budget.items.filter((i) => i.id !== 'reserve-epargne');
 }

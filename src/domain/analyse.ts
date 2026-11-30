@@ -1,9 +1,9 @@
 import { amortization, DEBT_SERVICE_LIMIT } from './credit';
 import { addDays, type CivilDate } from './dates';
-import { debtShares, remainingOf } from './dettes';
-import { monthBounds } from './plan-mois';
+import { remainingOf } from './dettes';
+import { monthPlan } from './plan-mois';
 import { allPlanned } from './forecast';
-import { formatFcfa, type Francs } from './money';
+import { formatFcfa, threshold, type Francs } from './money';
 import { monthlyFixedTotal } from './recurrence';
 import { incomeStats, type Operation } from './revenus';
 import type { Snapshot } from './types';
@@ -93,7 +93,7 @@ export interface CategoryTrend {
 }
 
 /** Dépenses par catégorie : poids, tendance, petites dépenses répétées. */
-export function categoryTrends(ops: Operation[], today: CivilDate, smallThreshold = 3_000): CategoryTrend[] {
+export function categoryTrends(ops: Operation[], today: CivilDate, smallThreshold = threshold(3_000)): CategoryTrend[] {
   const month = today.slice(0, 7);
   const day = Number(today.slice(8));
   const spends = ops.filter((o) => o.kind === 'sortie' && !o.debtId && !o.loanId && o.date >= addDays(today, -120));
@@ -167,8 +167,8 @@ export function ratios(snap: Snapshot): Ratios {
   }, 0);
   const fixedCharges = Math.max(monthlyFixedTotal(snap.recurring ?? [], snap.today),
     (snap.recurring ?? []).filter((r) => r.kind === 'sortie' && active(r)).reduce((s, r) => s + r.amount, 0)) + loanPayments;
-  const { end: monthEnd } = monthBounds(snap.today);
-  const personalDebtMonth = debtShares(snap.debts ?? [], snap.today, monthEnd).reduce((s, d) => s + d.thisMonth, 0);
+  // Même chiffre que le plan du mois (dettes datées du mois + part des dettes sans date ou dues plus tard).
+  const personalDebtMonth = monthPlan(snap).debtTotal;
   const personalDebts = (snap.debts ?? []).filter((d) => d.direction === 'je_dois').reduce((s, d) => s + remainingOf(d), 0);
   const debtLoad = loanPayments + personalDebtMonth;
   const savings = snap.wallets.filter((w) => !w.everyday).reduce((s, w) => s + w.balance, 0);

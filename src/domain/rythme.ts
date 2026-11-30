@@ -1,5 +1,5 @@
 import { diffDays, type CivilDate } from './dates';
-import type { Francs } from './money';
+import { threshold as cfaThreshold, type Francs } from './money';
 
 export interface CashFlow {
   date: CivilDate;
@@ -36,7 +36,7 @@ export interface PaceReport {
 
 /** Rythme de dépense : rend visibles les petites sommes reçues et dépensées sans y penser. */
 export function spendingPace(p: PaceInput): PaceReport {
-  const threshold = p.smallThreshold ?? 10_000;
+  const threshold = p.smallThreshold ?? cfaThreshold(10_000);
   const inCycle = (f: CashFlow) => f.date >= p.cycleStart && f.date <= p.today;
   const spent = p.spends.filter(inCycle).reduce((s, f) => s + f.amount, 0);
   const smalls = p.extraIncomes.filter((f) => inCycle(f) && f.amount <= threshold);

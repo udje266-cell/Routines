@@ -28,9 +28,9 @@ it('combien et quand économiser', () => {
   expect(p).toMatchObject({ income: 120_000, expenses: 55_000, left: 65_000 });
   // 20 % de 120 000 F = 24 000 F, à mettre de côté le jour du salaire
   expect(p.advice).toMatchObject({ save: 24_000, saveOn: '2026-11-25' });
-  // Même calcul que l'accueil : jusqu'au 24-11, 10 000 F pour 22 jours (après loyer et CIE) ; ensuite le salaire,
-  // moins 24 000 F d'épargne et 50 000 F gardés pour début décembre.
-  expect(p.budget.segments.map((g) => [g.from, g.until, g.perDay])).toEqual([['2026-11-03', '2026-11-24', 454], ['2026-11-25', '2026-11-30', 7_668]]);
+  // Même calcul que l'accueil : jusqu'au 24-11, 10 000 F pour 22 jours (après loyer et CIE) ; ensuite le salaire doit
+  // tenir jusqu'à la veille de la paie de décembre (24-12), loyer et CIE de décembre et 24 000 F d'épargne compris.
+  expect(p.budget.segments.map((g) => [g.from, g.until, g.perDay])).toEqual([['2026-11-03', '2026-11-24', 454], ['2026-11-25', '2026-12-24', 1_533]]);
   expect(p.budget.today).toBe(454);
   expect(p.advice.steps[0]).toMatch(/25-11.*Salaire.*24.000.F/);
 });
