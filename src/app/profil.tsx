@@ -39,7 +39,7 @@ function ProfilForm() {
     } catch {
       return photo.setError('Impossible de préparer cette photo.');
     }
-    if (await photo.run((repo) => repo.setAvatar(uri, 'image/jpeg'))) notify('Photo de profil mise à jour');
+    if (await photo.run((repo) => repo.setAvatar(uri, 'image/jpeg'), { uri })) notify('Photo de profil mise à jour');
   }
 
   async function save() {
