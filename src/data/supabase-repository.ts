@@ -310,6 +310,14 @@ export class SupabaseRepository implements FinanceRepository {
     await run(this.db.from('recurring_rules').delete().eq('id', ruleId));
   }
 
+  async setDebtCertainty(debtId: string, certainty: 'attendue' | 'incertaine') {
+    await run(this.db.from('debts').update({ certainty }).eq('id', debtId));
+  }
+
+  async setDebtDate(debtId: string, dueDate: string | null) {
+    await run(this.db.from('debts').update({ due_date: dueDate }).eq('id', debtId));
+  }
+
   async stopRecurring(ruleId: string, end: string) {
     await run(this.db.from('recurring_rules').update({ end_date: end }).eq('id', ruleId));
   }

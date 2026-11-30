@@ -22,6 +22,10 @@ export interface DayEntry {
   done: boolean;
   category?: string;
   planned?: PlannedItem;
+  /** Affiché pour information, pas compté (argent attendu « pas sûr », dont ce qu'on vous doit). */
+  uncertain?: boolean;
+  /** Part du mois d'une dette sans date (gardée dans les calculs, montée ici pour être visible). */
+  debtShare?: { debtId: string };
 }
 
 export interface MonthPlan {
@@ -93,11 +97,16 @@ export function monthPlan(snap: Snapshot, anyDayOfMonth: CivilDate = snap.today)
     push(o.date, { id: o.id, label: o.label || o.category || (o.kind === 'rentree' ? 'Argent reçu' : 'Dépense'), amount: o.amount,
       kind: o.kind === 'rentree' ? 'entree' : 'sortie', done: true, category: o.category });
   }
+  // Affichés sans être comptés : ajoutés après les totaux.
+  const uncertainLater: [CivilDate, DayEntry][] = [];
   // Prévu (factures du mois, crédits, épargne prévue, choses planifiées), à partir d'aujourd'hui.
   for (const p of allPlanned(snap)) {
     const d = p.date < snap.today ? snap.today : p.date;
     if (d < start || d > end || (p.kind === 'rentree' && p.date < snap.today)) continue;
-    if (p.kind === 'rentree' && p.certainty === 'incertaine') continue;
+    if (p.kind === 'rentree' && p.certainty === 'incertaine') {
+      uncertainLater.push([d, { id: p.id, label: p.label, amount: p.amount, kind: 'entree', done: false, category: p.category, planned: p, uncertain: true }]);
+      continue;
+    }
     push(d, { id: p.id, label: p.label, amount: p.amount, kind: p.kind === 'rentree' ? 'entree' : 'sortie', done: false, category: p.category ?? (p.source === 'epargne' ? 'Épargne' : undefined), planned: p });
   }
 
@@ -115,6 +124,14 @@ export function monthPlan(snap: Snapshot, anyDayOfMonth: CivilDate = snap.today)
   const alreadyPlanned = new Set(all.filter((e) => e.planned?.source === 'dette').map((e) => e.planned!.id));
   const debts = debtShares(snap.debts ?? [], start, end, (d) => alreadyPlanned.has(`dette-${d.id}`));
   const debtReserve = debts.reduce((s, d) => s + d.thisMonth, 0);
+  // Visibles dans le calendrier (déjà comptés à part ou pas comptés du tout) : argent « pas sûr » à sa date,
+  // part du mois des dettes sans date (ou dues plus tard) le jour même, pour ne rien oublier.
+  for (const [d, e] of uncertainLater) push(d, e);
+  const shareDay = snap.today >= start && snap.today <= end ? snap.today : start;
+  for (const d of debts) {
+    push(shareDay, { id: `part-${d.id}`, label: `Rembourser ${d.person} (part du mois${d.dueDate ? '' : ', sans date'})`, amount: d.thisMonth,
+      kind: 'sortie', done: false, category: 'Dette', debtShare: { debtId: d.id } });
+  }
   const debtTotal = debtPayments + debtReserve;
   const left = income - expenses - debtTotal;
 

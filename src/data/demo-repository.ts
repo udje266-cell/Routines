@@ -387,6 +387,16 @@ export class DemoRepository implements FinanceRepository {
     return path;
   }
 
+  async setDebtCertainty(debtId: string, certainty: 'attendue' | 'incertaine') {
+    const d = this.debts.find((x) => x.id === debtId);
+    if (d) d.certainty = certainty;
+  }
+
+  async setDebtDate(debtId: string, dueDate: CivilDate | null) {
+    const d = this.debts.find((x) => x.id === debtId);
+    if (d) d.dueDate = dueDate ?? undefined;
+  }
+
   async stopRecurring(ruleId: string, end: CivilDate) {
     const r = this.rules.find((y) => y.id === ruleId);
     if (r) r.end = end;

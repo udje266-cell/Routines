@@ -10,7 +10,7 @@ import { useFinance } from '@/data/finance-context';
 import { useWrite } from '@/data/use-write';
 import { walletIcon } from '@/lib/categories';
 import { confirmAction } from '@/lib/confirm';
-import { addDays, checkPayment, formatDateFr, formatFcfa, formatMoneyLong, paidOf, parseFcfa, remainingOf, type Debt, type DebtDirection } from '@/domain';
+import { addDays, checkPayment, formatDateFr, formatFcfa, formatMoneyLong, monthPlan, paidOf, parseFcfa, remainingOf, type Debt, type DebtDirection } from '@/domain';
 
 const STATUT: Record<Debt['status'], { label: string; tone: 'ok' | 'risque' | 'attention' }> = {
   ouverte: { label: 'En cours', tone: 'attention' },
@@ -109,6 +109,10 @@ function DebtCard({ debt }: { debt: Debt }) {
   const [walletId, setWalletId] = useState(debt.walletId ?? wallets[0]?.id ?? '');
   const [more, setMore] = useState(false);
   const [payDate, setPayDate] = useState(snapshot?.today ?? '');
+  const [editDate, setEditDate] = useState(false);
+  const [newDate, setNewDate] = useState(debt.dueDate ?? addDays(snapshot?.today ?? '2026-01-01', 7));
+  // Part de ce mois-ci pour une dette sans date (même calcul que le plan du mois).
+  const share = snapshot ? (monthPlan(snapshot).debts.find((d) => d.id === debt.id)?.thisMonth ?? 0) : 0;
   const pay = useWrite('remboursement');
   const st = STATUT[debt.status];
   const rest = remainingOf(debt);
@@ -145,7 +149,38 @@ function DebtCard({ debt }: { debt: Debt }) {
           <Text style={{ fontSize: 14, color: C.secondaire }}>Remboursé {formatFcfa(paidOf(debt))} sur {formatFcfa(debt.initial)}</Text>
         </View>
       ) : null}
-      {debt.dueDate ? <Text style={{ fontSize: 15, color: C.secondaire }}>À rembourser le {formatDateFr(debt.dueDate)}</Text> : null}
+      {/* Lien avec le calendrier et les calculs */}
+      {debt.status === 'ouverte' ? (
+        <View style={{ gap: 6 }}>
+          <Text style={{ fontSize: 15, color: C.secondaire }}>
+            {debt.dueDate
+              ? `${owe ? 'À rembourser' : 'Attendu'} le ${formatDateFr(debt.dueDate)} · dans le calendrier${!owe && debt.certainty !== 'attendue' ? ' (pas sûr : non compté dans vos calculs)' : ''}.`
+              : owe
+                ? `Sans date : ${formatFcfa(share)} sont gardés ce mois-ci (remboursement étalé sur 3 mois), visibles dans le calendrier aujourd’hui.`
+                : 'Sans date : non compté dans vos calculs tant que vous ne savez pas quand.'}
+          </Text>
+          {!owe && debt.dueDate ? (
+            <Choice label="Êtes-vous sûr d’être remboursé à cette date ?" value={debt.certainty === 'attendue' ? 'attendue' : 'incertaine'}
+              onChange={(v) => { void pay.run((r) => r.setDebtCertainty(debt.id, v)); }}
+              options={[{ value: 'incertaine', label: 'Pas sûr (non compté)' }, { value: 'attendue', label: 'Oui (compté)' }]} />
+          ) : null}
+          {editDate ? (
+            <>
+              <DateField label={owe ? 'À rembourser le' : 'Remboursement attendu le'} value={newDate} onChange={setNewDate} today={snapshot!.today} min={snapshot!.today} />
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flex: 1 }}><Button label="Enregistrer" disabled={pay.busy}
+                  onPress={() => pay.run((r) => r.setDebtDate(debt.id, newDate)).then((ok) => ok && setEditDate(false))} /></View>
+                <View style={{ flex: 1 }}><Button variant="secondaire" label={debt.dueDate ? 'Sans date' : 'Fermer'} disabled={pay.busy}
+                  onPress={() => (debt.dueDate ? pay.run((r) => r.setDebtDate(debt.id, null)).then((ok) => ok && setEditDate(false)) : setEditDate(false))} /></View>
+              </View>
+            </>
+          ) : (
+            <Pressable onPress={() => setEditDate(true)} accessibilityRole="button" style={{ minHeight: 40, justifyContent: 'center' }}>
+              <Text style={{ color: C.violet, fontWeight: '700', fontSize: 15 }}>{debt.dueDate ? 'Changer la date' : 'Ajouter une date'}</Text>
+            </Pressable>
+          )}
+        </View>
+      ) : null}
 
       {debt.status === 'ouverte' && !open ? (
         <Button label={owe ? `J’ai remboursé ${debt.person}` : `${debt.person} m’a remboursé`} onPress={() => { setAmount(rest); setOpen(true); }} />

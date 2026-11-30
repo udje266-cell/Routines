@@ -100,3 +100,22 @@ it('fin du mois : solde ce jour-là, puis ce qu’il faut garder pour le début 
   expect(o.earlyNext.items.map((i) => i.label)).toEqual(['Loyer', 'CIE']);
   expect(o.free).toBe(130_000 - 50_000);
 });
+
+it('dettes et créances visibles dans le calendrier (sans fausser les totaux)', () => {
+  const s = {
+    ...snap,
+    debts: [
+      { id: 'a', direction: 'je_dois' as const, person: 'Awa', initial: 30_000, status: 'ouverte' as const, payments: [] },
+      { id: 'k', direction: 'on_me_doit' as const, person: 'Koffi', initial: 20_000, dueDate: '2026-11-20', walletId: 'w', certainty: 'incertaine' as const, status: 'ouverte' as const, payments: [] },
+    ],
+  };
+  const base = monthPlan(snap);
+  const p = monthPlan(s);
+  const today = p.days['2026-11-03'].find((e) => e.debtShare);
+  expect(today).toMatchObject({ label: 'Rembourser Awa (part du mois, sans date)', amount: 10_000, kind: 'sortie' });
+  const k = p.days['2026-11-20'].find((e) => e.uncertain);
+  expect(k).toMatchObject({ label: 'Koffi me rembourse', amount: 20_000, kind: 'entree' });
+  expect(p.income).toBe(base.income); // la créance « pas sûre » n'est pas comptée
+  expect(p.expenses).toBe(base.expenses); // la part de dette a sa propre ligne (Dettes à rembourser)
+  expect(p.debtTotal).toBe(10_000);
+});

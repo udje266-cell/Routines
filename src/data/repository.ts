@@ -126,6 +126,10 @@ export interface FinanceRepository {
   splitRecurring(ruleId: string, fromOriginal: CivilDate, p: { amount: Francs; day: number; label: string; walletId: string }): Promise<void>;
   /** Arrête la dépense mensuelle après une date (dernière occurrence incluse). */
   stopRecurring(ruleId: string, end: CivilDate): Promise<void>;
+  /** Date de remboursement (ou d'encaissement) d'une dette ; null = sans date. */
+  setDebtDate(debtId: string, dueDate: CivilDate | null): Promise<void>;
+  /** Ce qu'on me doit : sûr (compté dans les calculs à sa date) ou pas sûr. */
+  setDebtCertainty(debtId: string, certainty: 'attendue' | 'incertaine'): Promise<void>;
   /** Prénom, nom, pays, devise. */
   saveProfile(p: Partial<Profile>): Promise<void>;
   /** Photo de profil choisie dans la galerie (fichier local) ; renvoie le chemin enregistré. */

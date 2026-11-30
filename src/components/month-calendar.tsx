@@ -23,11 +23,14 @@ function dayList(start: CivilDate, end: CivilDate): CivilDate[] {
 
 /** Points sous un jour : vert si de l'argent arrive, rouge s'il en part (forme différente pour ne pas dépendre de la couleur). */
 function Dots({ entries }: { entries?: DayEntry[] }) {
-  const inn = entries?.some((e) => e.kind === 'entree');
+  const inn = entries?.some((e) => e.kind === 'entree' && !e.uncertain);
+  const maybe = entries?.some((e) => e.kind === 'entree' && e.uncertain);
   const out = entries?.some((e) => e.kind === 'sortie');
   return (
     <View style={{ flexDirection: 'row', gap: 3, height: 8, justifyContent: 'center' }} importantForAccessibility="no">
       {inn ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: C.mentheVif }} /> : null}
+      {/* argent attendu « pas sûr » (ex. ce qu'on vous doit) : rond vide, non compté */}
+      {maybe && !inn ? <View style={{ width: 7, height: 7, borderRadius: 4, borderWidth: 1.5, borderColor: C.mentheVif }} /> : null}
       {out ? <View style={{ width: 7, height: 7, borderRadius: 2, backgroundColor: C.risque }} /> : null}
     </View>
   );
@@ -146,6 +149,7 @@ export function DayPanel({ day, today, entries }: { day: CivilDate; today: Civil
         const own = !e.done && !!e.planned && ownIds.has(e.planned.id);
         const open = () => {
           if (e.done) return router.push({ pathname: '/operation', params: { id: e.id } });
+          if (e.debtShare) return router.push('/dettes');
           if (own) return setOpened(opened === e.id ? null : e.id);
           const p = e.planned;
           if (p?.recurring) return router.push('/depenses-mensuelles');
@@ -159,7 +163,9 @@ export function DayPanel({ day, today, entries }: { day: CivilDate; today: Civil
               accessibilityLabel={`${e.label}, ${e.kind === 'entree' ? 'plus' : 'moins'} ${formatFcfa(e.amount)}${e.done ? '' : ', prévu'}. Modifier ou effacer`}
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, opacity: pressed ? 0.6 : 1 })}>
               <Ionicons name={itemIcon(e.label, e.category, e.kind === 'entree' ? 'rentree' : 'sortie')} size={22} color={C.texte} />
-              <Text style={{ flex: 1, fontSize: 16, color: C.texte }} numberOfLines={1}>{categoryLabel(e.label)}{e.done ? "" : " · prévu"}</Text>
+              <Text style={{ flex: 1, fontSize: 16, color: e.uncertain ? C.secondaire : C.texte }} numberOfLines={1}>
+                {categoryLabel(e.label)}{e.done ? '' : e.uncertain ? ' · pas sûr, non compté' : ' · prévu'}
+              </Text>
               <Text style={{ fontSize: 16, fontWeight: '800', color: e.kind === 'entree' ? C.mentheTexte : C.texte }}>
                 {e.kind === 'entree' ? '+' : '−'}{formatFcfa(e.amount)}
               </Text>
