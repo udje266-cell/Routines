@@ -1,5 +1,5 @@
 /// <reference types="jest" />
-import { advise, forecast, monthPlan, simulatePurchase, type RecurringRule, type Snapshot } from '..';
+import { advise, forecast, monthPlan, projectPlans, simulatePurchase, type RecurringRule, type Snapshot } from '..';
 
 const rule = (id: string, label: string, kind: 'sortie' | 'rentree', amount: number, day: number, start = '2026-11-01'): RecurringRule => ({
   id, label, kind, amount, day, start, walletId: 'w', overrides: {}, settled: [],
@@ -89,5 +89,34 @@ describe('coussin de sécurité adapté au budget', () => {
     // 100 000 − 40 000 = 60 000 F au plus bas, moins 21 jours × 1 000 F de vie courante = 39 000 F possibles
     expect(p.budget.goals.possible).toBe(39_000);
     expect(p.budget.today).toBeGreaterThanOrEqual(1_000);
+  });
+});
+
+describe('audit : budget de paie à paie et mêmes réserves partout', () => {
+  const base: Snapshot = {
+    today: '2026-11-30',
+    wallets: [{ id: 'w', name: 'Wave', kind: 'wave', everyday: true, balance: 100_000 }],
+    planned: [],
+    // (règles commencées le 26-11 : novembre déjà réglé)
+    recurring: [rule('s', 'Salaire', 'rentree', 250_000, 25, '2026-11-26'), rule('l', 'Loyer', 'sortie', 75_000, 5, '2026-11-26'), rule('c', 'CIE', 'sortie', 15_000, 10, '2026-11-26')],
+  };
+  it('le 30, l’argent doit tenir jusqu’à la veille de la paie de décembre (pas seulement jusqu’au 31)', () => {
+    const b = monthPlan(base).budget;
+    expect(b.end).toBe('2026-12-24');
+    // 100 000 − 75 000 − 15 000 = 10 000 F pour 25 jours
+    expect(b.today).toBe(400);
+  });
+  it('une dette due début décembre n’est pas gardée deux fois', () => {
+    const s = { ...base, today: '2026-11-27', wallets: [{ ...base.wallets[0], balance: 150_000 }], debts: [debt('Kofi', 90_000, '2026-12-03')] };
+    const p = monthPlan(s);
+    expect(p.debtReserve).toBe(0); // déjà dans la prévision (avant la paie du 25-12)
+  });
+  it('un projet ne dit pas « ça passe » quand l’accueil annonce un manque', () => {
+    const s: Snapshot = { ...base, today: '2026-11-27',
+      planned: [{ id: 'tv', kind: 'sortie', label: 'Télé', amount: 60_000, date: '2026-11-29', walletId: 'w' }],
+      debts: [debt('Awa', 240_000)] };
+    const p = monthPlan(s);
+    expect(p.budget.shortage).not.toBeNull();
+    expect(projectPlans(s)[0].status).not.toBe('ok');
   });
 });
