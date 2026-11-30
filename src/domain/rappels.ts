@@ -15,9 +15,13 @@ export interface ReminderSettings {
   evening?: boolean;
   /** Heure du rappel du soir (20 h par défaut). */
   eveningHour?: number;
+  /** Rappel chaque matin : regarder son budget du jour et penser à noter ses dépenses. */
+  morning?: boolean;
+  /** Heure du rappel du matin (8 h par défaut). */
+  morningHour?: number;
 }
 
-export const DEFAULT_REMINDERS: ReminderSettings = { enabled: false, daysBefore: 1, hour: 8, showDetails: false, evening: false, eveningHour: 20 };
+export const DEFAULT_REMINDERS: ReminderSettings = { enabled: false, daysBefore: 1, hour: 8, showDetails: false, evening: false, eveningHour: 20, morning: false, morningHour: 8 };
 
 export interface Reminder {
   /** Identifiant stable : reprogrammer ne crée pas de doublon. */
@@ -65,6 +69,13 @@ export function buildReminders(snap: Snapshot, s: ReminderSettings, maxDays = 30
       title: TITLE,
       body: s.showDetails ? `Achat en pause à revoir : ${formatFcfa(i.amount)} (${i.category}).` : 'Un achat en pause est à revoir aujourd’hui.',
     });
+  }
+  if (s.morning) {
+    // Les 7 prochains matins (reprogrammés à chaque ouverture) ; jamais de montant dans ce rappel.
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(snap.today, i);
+      out.push({ id: `matin-${d}`, date: d, hour: s.morningHour ?? 8, title: TITLE, body: 'Bonjour ! Regardez combien vous pouvez dépenser aujourd’hui, et notez chaque dépense au fil de la journée.' });
+    }
   }
   if (s.evening) {
     // Les 7 prochains soirs (reprogrammés à chaque ouverture) ; jamais de montant dans ce rappel.

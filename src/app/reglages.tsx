@@ -74,9 +74,12 @@ export default function Reglages() {
                 <Choice label="Afficher noms et montants dans les notifications" value={r.showDetails ? 'oui' : 'non'}
                   onChange={(v) => setPrefs({ ...prefs, reminders: { ...r, showDetails: v === 'oui' } })}
                   options={[{ value: 'non', label: 'Non (recommandé)' }, { value: 'oui', label: 'Oui' }]} />
-                <Choice label="Chaque soir à 20 h : « Avez-vous noté vos dépenses ? »" value={r.evening ? 'oui' : 'non'}
-                  onChange={(v) => setPrefs({ ...prefs, reminders: { ...r, evening: v === 'oui' } })}
-                  options={[{ value: 'non', label: 'Non' }, { value: 'oui', label: 'Oui' }]} />
+                <Choice label="Le matin : « Regardez votre budget du jour »" value={r.morning ? String(r.morningHour ?? 8) : 'non'}
+                  onChange={(v) => setPrefs({ ...prefs, reminders: { ...r, morning: v !== 'non', morningHour: v === 'non' ? r.morningHour : Number(v) } })}
+                  options={[{ value: 'non', label: 'Non' }, { value: '7', label: '7 h' }, { value: '8', label: '8 h' }, { value: '9', label: '9 h' }]} />
+                <Choice label="Le soir : « Avez-vous noté vos dépenses ? »" value={r.evening ? String(r.eveningHour ?? 20) : 'non'}
+                  onChange={(v) => setPrefs({ ...prefs, reminders: { ...r, evening: v !== 'non', eveningHour: v === 'non' ? r.eveningHour : Number(v) } })}
+                  options={[{ value: 'non', label: 'Non' }, { value: '19', label: '19 h' }, { value: '20', label: '20 h' }, { value: '21', label: '21 h' }]} />
                 <Label muted>Par défaut, une notification dit seulement « Une échéance arrive demain ». Sur l’écran verrouillé, le contenu reste masqué.</Label>
               </>
             ) : null}

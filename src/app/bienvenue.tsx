@@ -115,7 +115,7 @@ export default function Bienvenue() {
     });
     if (!ok) return;
     if (evening && Platform.OS !== 'web' && (await ensurePermission().catch(() => false)))
-      await setPrefs({ ...prefs, reminders: { ...prefs.reminders, enabled: true, evening: true } });
+      await setPrefs({ ...prefs, reminders: { ...prefs.reminders, enabled: true, evening: true, morning: true } });
     router.replace('/');
   }
 
@@ -244,7 +244,7 @@ export default function Bienvenue() {
             <Pressable onPress={() => setEvening(!evening)} accessibilityRole="checkbox" accessibilityState={{ checked: evening }}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
               <Ionicons name={evening ? 'checkbox' : 'square-outline'} size={26} color={C.marine} />
-              <Text style={{ fontSize: 17, color: C.texte, flex: 1 }}>Me rappeler chaque soir à 20 h de noter mes dépenses</Text>
+              <Text style={{ fontSize: 17, color: C.texte, flex: 1 }}>Me rappeler le matin (8 h) et le soir (20 h) de noter mes dépenses</Text>
             </Pressable>
           ) : null}
           <Label muted>Vous pourrez tout modifier plus tard dans l’onglet Plus.</Label>

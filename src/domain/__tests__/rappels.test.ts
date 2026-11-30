@@ -29,3 +29,11 @@ it('détails seulement si l’utilisateur les active', () => {
 it('pas de rappel pour une date d’envoi passée', () => {
   expect(buildReminders(snap, { ...on, daysBefore: 3 }).map((x) => x.id)).toEqual(['pause-i']);
 });
+
+it('rappels du matin et du soir : 7 jours, sans montant', () => {
+  const s = { today: '2026-12-01', wallets: [], planned: [] };
+  const r = buildReminders(s, { ...DEFAULT_REMINDERS, enabled: true, morning: true, evening: true });
+  expect(r.filter((x) => x.id.startsWith('matin-')).map((x) => x.hour)).toEqual(Array(7).fill(8));
+  expect(r.filter((x) => x.id.startsWith('soir-')).map((x) => x.hour)).toEqual(Array(7).fill(20));
+  expect(r.every((x) => !/\d{3}/.test(x.body))).toBe(true);
+});

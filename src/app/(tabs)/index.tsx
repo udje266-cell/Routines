@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppState, Pressable, Text, View } from 'react-native';
+import { AppState, Platform, Pressable, Text, View } from 'react-native';
 
 import { Aide, VisiteGuidee } from '@/components/aide';
 import { Avatar } from '@/components/avatar';
@@ -15,6 +15,7 @@ import { useWrite } from '@/data/use-write';
 import { addDays, advise, currentCycle, cycleDay, formatDateCourt, formatDateFr, formatFcfa, formatMoneyLong, forecast, greeting, monthBounds, monthPlan, progressOf, projectAdvice, projectPlans } from '@/domain';
 import { itemIcon } from '@/lib/categories';
 import { confirmAction } from '@/lib/confirm';
+import { ensurePermission } from '@/lib/notifications';
 
 const F = (n: number) => formatMoneyLong(n);
 
@@ -151,6 +152,23 @@ export default function Aujourdhui() {
           <Pressable onPress={() => router.push('/calendrier')} accessibilityRole="button" hitSlop={10} style={{ minHeight: 40, justifyContent: 'center' }}>
             <Text style={{ color: C.violet, fontWeight: '700' }}>Changer une date ou un montant (Agenda) ›</Text>
           </Pressable>
+        </Card>
+      ) : null}
+
+      {Platform.OS !== 'web' && repo?.mode === 'compte' && prefsLoaded && !(prefs.reminders.enabled && (prefs.reminders.morning || prefs.reminders.evening)) && !prefs.remindersOffered ? (
+        <Card>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Ionicons name="notifications-outline" size={24} color={C.violet} />
+            <Text style={{ flex: 1, fontSize: 16, fontWeight: '700', color: C.texte }}>Un petit rappel le matin et le soir ?</Text>
+          </View>
+          <Text style={{ fontSize: 15, color: C.texte }}>À 8 h pour voir votre budget du jour, à 20 h pour noter vos dépenses. Sans montant sur l’écran verrouillé.</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}><Button label="Oui" onPress={async () => {
+              const ok = await ensurePermission().catch(() => false);
+              await setPrefs({ ...prefs, remindersOffered: true, reminders: ok ? { ...prefs.reminders, enabled: true, morning: true, evening: true } : prefs.reminders });
+            }} /></View>
+            <View style={{ flex: 1 }}><Button variant="secondaire" label="Plus tard" onPress={() => void setPrefs({ ...prefs, remindersOffered: true })} /></View>
+          </View>
         </Card>
       ) : null}
 
