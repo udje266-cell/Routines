@@ -25,6 +25,7 @@ export default function Aujourdhui() {
   const pay = useWrite('paiement-accueil');
   const today = snapshot?.today ?? '2026-01-01';
   const [selected, setSelected] = useState(today);
+  const [offset, setOffset] = useState(0);
 
   if (!snapshot) {
     return (
@@ -44,6 +45,14 @@ export default function Aujourdhui() {
   // Le même calcul que le plan du mois : un seul chiffre partout.
   const b = plan.budget;
   const [now, then] = b.segments;
+  // Calendrier : ce mois-ci et les deux suivants, pour planifier jusqu'à 3 mois.
+  const firstOfMonth = (k: number) => {
+    const [y, m] = today.split('-').map(Number);
+    const t = (m - 1) + k;
+    return `${y + Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}-01`;
+  };
+  const viewPlan = offset === 0 ? plan : monthPlan(snapshot, firstOfMonth(offset));
+  const goMonth = (k: number) => { setOffset(k); setSelected(k === 0 ? today : firstOfMonth(k)); };
   // « Bonjour Uriel » le matin, « Bon après-midi », « Bonsoir », « Bonne nuit » selon l'heure du téléphone.
   const first = snapshot.profile?.firstName?.trim();
   const hello = `${greeting(new Date().getHours())}${first ? ` ${first}` : ''}`;
@@ -112,10 +121,11 @@ export default function Aujourdhui() {
       ) : null}
 
       {/* Calendrier du mois, comme Flo : toucher un jour pour voir ou planifier une entrée ou une sortie. */}
-      <MonthCalendar plan={plan} today={today} selected={selected} onSelect={setSelected} />
+      <MonthCalendar plan={viewPlan} today={today} selected={selected} onSelect={setSelected}
+        onPrev={offset > 0 ? () => goMonth(offset - 1) : undefined} onNext={offset < 2 ? () => goMonth(offset + 1) : undefined} />
       <CycleRing day={day} length={length} size={110} />
 
-      <DayPanel day={selected} today={today} entries={plan.days[selected] ?? []} />
+      <DayPanel day={selected} today={today} entries={viewPlan.days[selected] ?? []} />
       <PlanCard plan={plan} />
 
       {pay.error ? <Status tone="risque">{pay.error}</Status> : null}

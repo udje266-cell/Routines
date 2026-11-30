@@ -11,7 +11,7 @@ import { useWrite } from '@/data/use-write';
 import { confirmAction } from '@/lib/confirm';
 import {
   addDays, adviseSavings, formatDateCourt, formatDateFr, formatFcfa, formatMoneyLong, goalRemaining, goalSchedule, incomeStats, parseFcfa, progressOf,
-  currentCycle, monthPlan, upcomingEssentials, type SavingsGoal, type Snapshot,
+  currentCycle, monthEndOutlook, monthPlan, upcomingEssentials, type SavingsGoal, type Snapshot,
 } from '@/domain';
 
 function advice(snap: Snapshot) {
@@ -36,6 +36,9 @@ export default function Epargne() {
   // Ce que le budget du mois permet vraiment (même calcul que l'accueil : factures, dettes, vie courante gardées).
   const plan = monthPlan(snapshot);
   const thisMonth = plan.budget.goals.possible + plan.budget.save;
+  // En fin de mois (3 derniers jours) : ce qui reste vraiment ; avant : une prévision.
+  const outlook = monthEndOutlook(snapshot);
+  const endOfMonth = (Date.parse(outlook.end) - Date.parse(snapshot.today)) / 86_400_000 <= 2;
   const capacity = Math.max(0, Math.min(a.recommended, plan.budget.capacity || a.recommended));
 
   return (
@@ -58,7 +61,18 @@ export default function Epargne() {
           <Ionicons name="bulb-outline" size={22} color={C.violet} />
           <Text style={{ fontSize: 17, fontWeight: '700', color: C.texte, flex: 1 }}>Combien mettre de côté ?</Text>
         </View>
-        <Label>Ce mois-ci, votre budget permet de mettre de côté <Text style={{ fontWeight: '800' }}>{formatFcfa(thisMonth)}</Text>, une fois vos factures, vos dettes et votre vie courante gardées.</Label>
+        {endOfMonth ? (
+          <Label>
+            Il vous reste aujourd’hui <Text style={{ fontWeight: '800' }}>{formatFcfa(Math.max(0, outlook.endBalance))}</Text>
+            {outlook.earlyNext.total > 0 ? `, dont ${formatFcfa(outlook.earlyNext.total)} à garder pour le début du mois prochain` : ''}.
+            Vous pouvez donc mettre de côté <Text style={{ fontWeight: '800' }}>{formatFcfa(thisMonth)}</Text> maintenant.
+          </Label>
+        ) : (
+          <Label>
+            D’après vos prévisions, à la fin du mois il vous restera environ <Text style={{ fontWeight: '800' }}>{formatFcfa(Math.max(0, outlook.endBalance - outlook.earlyNext.total - plan.living))}</Text>
+            {' '}(factures, dettes, début du mois prochain et vie courante déduits). Épargne faisable ce mois-ci : <Text style={{ fontWeight: '800' }}>{formatFcfa(thisMonth)}</Text>.
+          </Label>
+        )}
         {plan.budget.goals.possible < plan.budget.goals.planned ? (
           <Status tone="attention">
             {plan.budget.goals.possible === 0

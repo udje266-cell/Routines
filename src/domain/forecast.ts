@@ -10,7 +10,7 @@ import type { ForecastView, PlannedItem, Snapshot, Wallet } from './types';
 export function allPlanned(snap: Snapshot): PlannedItem[] {
   return [
     ...snap.planned,
-    ...recurringToPlanned(snap.recurring ?? [], snap.today, addDays(snap.today, HORIZON_DAYS - 1)),
+    ...recurringToPlanned(snap.recurring ?? [], snap.today, addDays(snap.today, PLAN_DAYS - 1)),
     ...debtsToPlanned(snap.debts ?? [], snap.wallets.find((w) => w.everyday)?.id),
     ...(snap.loans ?? []).filter((l) => l.status === 'en_cours').flatMap((l) => loanToPlanned(l, l.paid, l.extras)),
     ...goalsToPlanned(snap.goals ?? [], snap.today),
@@ -18,6 +18,8 @@ export function allPlanned(snap: Snapshot): PlannedItem[] {
 }
 
 export const HORIZON_DAYS = 60;
+/** Échéances calculées sur un peu plus de 3 mois : on peut planifier le mois en cours et les deux suivants. */
+export const PLAN_DAYS = 100;
 
 export interface ForecastEvent {
   item: PlannedItem;

@@ -43,8 +43,10 @@ function describe(d: CivilDate, entries?: DayEntry[]) {
  * Calendrier du mois façon Flo : bande des jours qui défile (aujourd'hui entouré de menthe, jour choisi en violet),
  * points d'entrée et de sortie, grille complète à la demande. Toucher un jour pour voir et planifier.
  */
-export function MonthCalendar({ plan, today, selected, onSelect }: {
+export function MonthCalendar({ plan, today, selected, onSelect, onPrev, onNext }: {
   plan: MonthPlan; today: CivilDate; selected: CivilDate; onSelect: (d: CivilDate) => void;
+  /** Mois précédent / suivant (planifier jusqu'à 3 mois) : absent = flèche masquée. */
+  onPrev?: () => void; onNext?: () => void;
 }) {
   const [grid, setGrid] = useState(false);
   const scroller = useRef<ScrollViewInstance>(null);
@@ -73,7 +75,19 @@ export function MonthCalendar({ plan, today, selected, onSelect }: {
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text style={{ fontSize: 17, fontWeight: '800', color: C.texte }}>{MOIS[m - 1][0].toUpperCase() + MOIS[m - 1].slice(1)}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Pressable onPress={onPrev} disabled={!onPrev} accessibilityRole="button" accessibilityLabel="Mois précédent" hitSlop={10}
+            style={{ minWidth: 36, minHeight: 36, alignItems: 'center', justifyContent: 'center', opacity: onPrev ? 1 : 0.25 }}>
+            <Ionicons name="chevron-back" size={22} color={C.violet} />
+          </Pressable>
+          <Text style={{ fontSize: 17, fontWeight: '800', color: C.texte }}>
+            {MOIS[m - 1][0].toUpperCase() + MOIS[m - 1].slice(1)}{plan.start.slice(0, 4) !== today.slice(0, 4) ? ` ${plan.start.slice(0, 4)}` : ''}
+          </Text>
+          <Pressable onPress={onNext} disabled={!onNext} accessibilityRole="button" accessibilityLabel="Mois suivant" hitSlop={10}
+            style={{ minWidth: 36, minHeight: 36, alignItems: 'center', justifyContent: 'center', opacity: onNext ? 1 : 0.25 }}>
+            <Ionicons name="chevron-forward" size={22} color={C.violet} />
+          </Pressable>
+        </View>
         <Pressable onPress={() => setGrid(!grid)} accessibilityRole="button" accessibilityState={{ expanded: grid }} hitSlop={10}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <Text style={{ color: C.violet, fontWeight: '700' }}>{grid ? 'Réduire' : 'Voir le mois'}</Text>

@@ -47,6 +47,8 @@ export interface MonthPlan {
   advice: SavingAdvice;
   /** Le budget du jour, partagé par l'accueil et l'Agenda. */
   budget: DailyBudget;
+  /** Vie courante estimée d'ici la fin du mois (moyenne des 30 derniers jours). */
+  living: Francs;
 }
 
 export interface SavingAdvice {
@@ -186,7 +188,7 @@ export function monthPlan(snap: Snapshot, anyDayOfMonth: CivilDate = snap.today)
     steps.push(`Gardez ${F(keepForNext)} pour le début du mois prochain (${outlook.earlyNext.items.slice(0, 2).map((i) => i.label).join(', ')}) : ce montant est déjà retiré de vos limites par jour.`);
   }
 
-  return { start, end, days, income, expenses, savingsPlanned, debtReserve, debtPayments, debtTotal, debts, left, budget,
+  return { start, end, days, income, expenses, savingsPlanned, debtReserve, debtPayments, debtTotal, debts, left, budget, living,
     advice: { save, saveOn, perDay, steps, shortBy: Math.max(0, -left), cashGap } };
 }
 
