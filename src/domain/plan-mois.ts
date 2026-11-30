@@ -26,6 +26,8 @@ export interface DayEntry {
   uncertain?: boolean;
   /** Part du mois d'une dette sans date (gardée dans les calculs, montée ici pour être visible). */
   debtShare?: { debtId: string };
+  /** Remboursement de dette ou échéance de crédit déjà faits (pas une dépense du quotidien). */
+  debtPaid?: boolean;
 }
 
 export interface MonthPlan {
@@ -109,8 +111,10 @@ function computeMonthPlan(snap: Snapshot, anyDayOfMonth: CivilDate): MonthPlan {
       if (o.fee) push(o.date, { id: `${o.id}-frais`, label: 'Frais de transfert', amount: o.fee, kind: 'sortie', done: true, category: 'Frais' });
       continue;
     }
+    // Remboursements de dettes et échéances de crédit : ni dépenses du quotidien, ni revenus.
+    const debtPaid = !!(o.debtId || o.loanId);
     push(o.date, { id: o.id, label: o.label || o.category || (o.kind === 'rentree' ? 'Argent reçu' : 'Dépense'), amount: o.amount,
-      kind: o.kind === 'rentree' ? 'entree' : 'sortie', done: true, category: o.category });
+      kind: o.kind === 'rentree' ? 'entree' : 'sortie', done: true, category: debtPaid ? 'Dette' : o.category, debtPaid });
   }
   // Affichés sans être comptés : ajoutés après les totaux.
   const uncertainLater: [CivilDate, DayEntry][] = [];
@@ -127,12 +131,14 @@ function computeMonthPlan(snap: Snapshot, anyDayOfMonth: CivilDate): MonthPlan {
 
   const all = Object.values(days).flat();
   const isSaving = (e: DayEntry) => e.category === 'Épargne';
-  const income = all.filter((e) => e.kind === 'entree').reduce((s, e) => s + e.amount, 0);
+  const income = all.filter((e) => e.kind === 'entree' && !e.debtPaid).reduce((s, e) => s + e.amount, 0);
   const isDebt = (e: DayEntry) => e.kind === 'sortie' && !e.done && e.planned?.source === 'dette';
   const debtPayments = all.filter(isDebt).reduce((s, e) => s + e.amount, 0);
   // Sorties du mois hors épargne et hors dettes (les dettes ont leur propre ligne).
-  const expenses = all.filter((e) => e.kind === 'sortie' && !isSaving(e) && !isDebt(e)).reduce((s, e) => s + e.amount, 0);
+  const expenses = all.filter((e) => e.kind === 'sortie' && !isSaving(e) && !isDebt(e) && !e.debtPaid).reduce((s, e) => s + e.amount, 0);
   const savingsPlanned = all.filter(isSaving).reduce((s, e) => s + e.amount, 0);
+  // Déjà mis de côté ce mois-ci : l'épargne conseillée diminue d'autant (jamais demandée deux fois).
+  const savedDone = all.filter((e) => isSaving(e) && e.done).reduce((s, e) => s + e.amount, 0);
 
   // Dettes que je dois et qui ne sont pas déjà dans le mois : sans date, sans compte choisi, ou à rembourser plus tard.
   // Le banquier prudent rembourse avant d'épargner : on réserve chaque mois la part nécessaire.
@@ -142,7 +148,10 @@ function computeMonthPlan(snap: Snapshot, anyDayOfMonth: CivilDate): MonthPlan {
     ? (allPlanned(snap).filter((p) => p.kind === 'rentree' && p.recurring && p.date > end && p.date <= addDays(end, 45)).map((p) => addDays(p.date, -1)).sort()[0] ?? end)
     : end;
   const hasWallet = snap.wallets.some((w) => w.everyday);
-  const debts = debtShares(snap.debts ?? [], start, end, (d) => alreadyPlanned.has(`dette-${d.id}`) || (!!d.dueDate && hasWallet && d.dueDate <= payHorizon));
+  // (une dette datée d'ici la paie est dans la prévision ; datée dans les 45 jours après la fin du mois, la paie
+  //  suivante la couvre : pas de part gardée en plus, sinon elle serait comptée deux fois)
+  const debts = debtShares(snap.debts ?? [], start, end, (d) => alreadyPlanned.has(`dette-${d.id}`)
+    || (!!d.dueDate && hasWallet && (d.dueDate <= payHorizon || d.dueDate <= addDays(end, 45))));
   const debtReserve = debts.reduce((s, d) => s + d.thisMonth, 0);
   // Visibles dans le calendrier (déjà comptés à part ou pas comptés du tout) : argent « pas sûr » à sa date,
   // part du mois des dettes sans date (ou dues plus tard) le jour même, pour ne rien oublier.
@@ -186,13 +195,13 @@ function computeMonthPlan(snap: Snapshot, anyDayOfMonth: CivilDate): MonthPlan {
   const perDayLiving = recent.length ? recent.reduce((s, o) => s + o.amount, 0) / 30 : (0.25 * Math.max(st.mainMonthly, income)) / 30;
   const living = Math.round(perDayLiving * daysToEnd);
   const budget = current
-    ? dailyBudget(snap, { end: budgetEnd, recommended: rec, debtReserve, nextMonth: keepForNext, saveOn, saveFundedBy: mainIncome?.planned?.id, living })
+    ? dailyBudget(snap, { end: budgetEnd, recommended: Math.max(0, rec - savedDone), debtReserve, nextMonth: keepForNext, saveOn, saveFundedBy: mainIncome?.planned?.id, living })
     : emptyBudget(end, saveOn);
   const { save, shortage } = budget;
   const cashGap: SavingAdvice['cashGap'] = shortage;
   const segs = budget.segments;
   const perDay = segs.length ? segs[segs.length - 1].perDay : 0;
-  const spentSoFar = all.filter((e) => e.kind === 'sortie' && e.done && !isSaving(e) && !e.planned).reduce((s, e) => s + e.amount, 0);
+  const spentSoFar = all.filter((e) => e.kind === 'sortie' && e.done && !isSaving(e) && !e.planned && !e.debtPaid).reduce((s, e) => s + e.amount, 0);
   const jm = (d: CivilDate) => `${d.slice(8)}-${d.slice(5, 7)}`;
 
   const steps: string[] = [];

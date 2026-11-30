@@ -76,7 +76,7 @@ function ProfilForm() {
       </Card>
 
       {w.error ? <Status tone="risque">{w.error}</Status> : null}
-      <Button label="Enregistrer" disabled={w.busy} onPress={save} />
+      <Button label="Enregistrer" disabled={w.busy} onPress={() => void save()} />
       <Button label="Convertisseur de devises" variant="secondaire" icon="swap-horizontal-outline" onPress={() => router.push('/convertisseur')} />
     </Screen>
   );

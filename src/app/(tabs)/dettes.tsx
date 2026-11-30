@@ -87,7 +87,7 @@ function NewDebtForm({ direction, onDone }: { direction: DebtDirection; onDone: 
           options={[{ value: 'incertaine', label: 'Pas sûr' }, { value: 'attendue', label: 'Oui, à cette date' }]} />
       ) : null}
       {error ? <Status tone="risque">{error}</Status> : null}
-      <Button label="Enregistrer" disabled={busy} onPress={save} />
+      <Button label="Enregistrer" disabled={busy} onPress={() => void save()} />
       <Button label="Fermer" variant="lien" onPress={onDone} />
     </Card>
   );

@@ -91,10 +91,10 @@ function OperationForm({ id }: { id: string }) {
       )}
 
       {w.error ? <Status tone="risque">{w.error}</Status> : null}
-      {editable ? <Button label="Enregistrer les modifications" disabled={w.busy} onPress={save} /> : null}
+      {editable ? <Button label="Enregistrer les modifications" disabled={w.busy} onPress={() => void save()} /> : null}
       {!linked || linked.canDelete ? (
         <Button label={undoPlanned ? (income ? 'Je ne l’ai pas reçu' : 'Je ne l’ai pas payé') : 'Supprimer cette opération'} variant="secondaire"
-          icon={undoPlanned ? 'arrow-undo-outline' : 'trash-outline'} disabled={w.busy} onPress={remove} />
+          icon={undoPlanned ? 'arrow-undo-outline' : 'trash-outline'} disabled={w.busy} onPress={() => void remove()} />
       ) : (
         <Button label="Aller aux dettes" variant="secondaire" onPress={() => router.replace('/dettes')} />
       )}

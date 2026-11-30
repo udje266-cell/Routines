@@ -132,7 +132,7 @@ function NewGoalForm({ onDone, defaults, goal }: { onDone: () => void; defaults:
       {pocketLocked ? null : <Choice label="Rangé sur" value={pocket} onChange={setPocket} options={pockets.map((w) => ({ value: w.id, label: w.name }))} />}
       <Choice label="Pris sur" value={from} onChange={setFrom} options={everyday.map((w) => ({ value: w.id, label: w.name }))} />
       {error ? <Status tone="risque">{error}</Status> : null}
-      <Button label="Enregistrer" disabled={busy} onPress={save} />
+      <Button label="Enregistrer" disabled={busy} onPress={() => void save()} />
       <Button label="Fermer" variant="lien" onPress={onDone} />
     </Card>
   );
@@ -193,7 +193,7 @@ function GoalCard({ goal, capacity }: { goal: SavingsGoal; capacity: number }) {
             <Ionicons name="create-outline" size={18} color={C.violet} />
             <Text style={{ color: C.violet, fontWeight: '700', fontSize: 15 }}>Modifier</Text>
           </Pressable>
-          <Pressable onPress={remove} disabled={del.busy} accessibilityRole="button" accessibilityLabel={`Effacer l’objectif ${goal.name}`} hitSlop={10}
+          <Pressable onPress={() => void remove()} disabled={del.busy} accessibilityRole="button" accessibilityLabel={`Effacer l’objectif ${goal.name}`} hitSlop={10}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 }}>
             <Ionicons name="trash-outline" size={18} color={C.risque} />
             <Text style={{ color: C.risque, fontWeight: '700', fontSize: 15 }}>Effacer</Text>

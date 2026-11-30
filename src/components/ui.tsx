@@ -202,7 +202,7 @@ export function Choice<T extends string>({ label, options, value, onChange }: {
 }) {
   const segmented = options.length <= 3;
   return (
-    <View style={{ gap: 6 }} accessibilityRole="radiogroup" accessibilityLabel={label}>
+    <View style={{ gap: 6 }} accessibilityRole="radiogroup" accessibilityLabel={label || undefined}>
       {label ? <Text style={s.fieldLabel}>{label}</Text> : null}
       <View style={segmented ? s.segment : { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {options.map((o) => {

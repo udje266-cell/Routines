@@ -91,7 +91,7 @@ function RuleCard({ rule }: { rule: RecurringRule }) {
               : 'Le changement s’applique à tous les mois à venir. Les paiements déjà faits gardent leur montant.'}
           </Label>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <View style={{ flex: 1 }}><Button label="Enregistrer" disabled={w.busy} onPress={save} /></View>
+            <View style={{ flex: 1 }}><Button label="Enregistrer" disabled={w.busy} onPress={() => void save()} /></View>
             <View style={{ flex: 1 }}><Button variant="secondaire" label="Fermer" onPress={() => setEditing(false)} /></View>
           </View>
         </>
@@ -99,7 +99,7 @@ function RuleCard({ rule }: { rule: RecurringRule }) {
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1 }}><Button variant="secondaire" icon="create-outline" label="Modifier" onPress={() => setEditing(true)} /></View>
           <View style={{ flex: 1 }}>
-            <Button variant="secondaire" icon="trash-outline" label={rule.settled.length ? 'Arrêter' : 'Supprimer'} disabled={w.busy} onPress={remove} />
+            <Button variant="secondaire" icon="trash-outline" label={rule.settled.length ? 'Arrêter' : 'Supprimer'} disabled={w.busy} onPress={() => void remove()} />
           </View>
         </View>
       )}

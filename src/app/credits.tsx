@@ -163,7 +163,7 @@ function NewLoan() {
       {w.error ? <Status tone="risque">{w.error}</Status> : null}
       {disburse.error ? <Status tone="risque">Crédit enregistré, mais réception de l’argent non enregistrée : {disburse.error}</Status> : null}
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <View style={{ flex: 1 }}><Button label="Enregistrer ce crédit" disabled={w.busy || disburse.busy || !loan} onPress={save} /></View>
+        <View style={{ flex: 1 }}><Button label="Enregistrer ce crédit" disabled={w.busy || disburse.busy || !loan} onPress={() => void save()} /></View>
         <View style={{ flex: 1 }}><Button variant="secondaire" label="Fermer" onPress={() => setOpen(false)} /></View>
       </View>
     </Card>

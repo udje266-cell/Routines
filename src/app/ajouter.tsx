@@ -264,7 +264,7 @@ function AjouterForm() {
       {['depense', 'revenu', 'transfert'].includes(type) ? <Field label="" icon="document-text-outline" placeholder="Note (facultatif)" value={name} onChangeText={setName} /> : null}
 
       {error ? <Status tone="risque">{error}</Status> : null}
-      <Button label="Enregistrer" disabled={busy} onPress={save} />
+      <Button label="Enregistrer" disabled={busy} onPress={() => void save()} />
 
       {wallets.length ? (
         <View style={{ gap: 8, paddingTop: 8 }}>

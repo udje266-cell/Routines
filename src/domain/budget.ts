@@ -134,8 +134,14 @@ export function dailyBudget(snap: Snapshot, input: BudgetInput): DailyBudget {
     ...reserve('mois-suivant', 'Début du mois suivant', input.nextMonth, end),
   ];
 
-  // 1. Sans aucune épargne : y a-t-il un manque d'ici la fin du mois ?
+  // 0. Après la paie suivante : si le cycle d'après manque d'argent même sans rien dépenser, on le garde dès maintenant.
   const noGoals: Snapshot = { ...snap, goals: (snap.goals ?? []).map((g) => ({ ...g, fromWalletId: undefined })) };
+  const after = forecast(noGoals, 'standard', reserves, horizon + 35);
+  const atEnd = [...after.events].reverse().find((e) => e.date <= end)?.total ?? after.start.total;
+  const lowAfter = after.events.filter((e) => e.date > end && e.date <= addDays(end, 35)).reduce((m, e) => Math.min(m, e.total), atEnd);
+  if (lowAfter < 0) reserves.push(...reserve('suite', 'Pour la suite (après la paie)', Math.min(-lowAfter, Math.max(0, atEnd)), end));
+
+  // 1. Sans aucune épargne : y a-t-il un manque d'ici la fin du mois ?
   const fc0 = forecast(noGoals, 'standard', reserves, horizon);
   const l0 = lowest(fc0, end);
   const shortage = l0.low < 0 ? { amount: -l0.low, date: l0.firstNeg ?? snap.today } : null;

@@ -92,7 +92,7 @@ export default function Reglages() {
           <Label muted>Supprimer mon compte</Label>
           <Label>Supprime définitivement votre compte et toutes vos données : comptes, opérations, dettes, épargne, factures du mois. Cette action est irréversible.</Label>
           <Field label="Tapez SUPPRIMER pour confirmer" value={confirm} onChangeText={setConfirm} autoCapitalize="characters" />
-          <Button label="Supprimer définitivement" disabled={busy || confirm.trim() !== 'SUPPRIMER'} onPress={remove} />
+          <Button label="Supprimer définitivement" disabled={busy || confirm.trim() !== 'SUPPRIMER'} onPress={() => void remove()} />
         </Card>
       ) : null}
     </Screen>
