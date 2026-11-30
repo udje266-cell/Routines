@@ -132,7 +132,11 @@ export function monthPlan(snap: Snapshot, anyDayOfMonth: CivilDate = snap.today)
   const current = snap.today.slice(0, 7) === start.slice(0, 7);
   const outlook = current ? monthEndOutlook(snap) : null;
   const keepForNext = outlook ? outlook.earlyNext.total : 0;
-  const budget = dailyBudget(snap, { end, recommended: rec, debtReserve, nextMonth: keepForNext, saveOn, saveFundedBy: mainIncome?.planned?.id });
+  // Vie courante : la moyenne des dépenses du quotidien des 30 derniers jours, pour les jours qui restent.
+  const recent = (snap.operations ?? []).filter((o) => o.kind === 'sortie' && !o.debtId && !o.loanId && !o.recurring && !o.plannedItemId && o.date > addDays(snap.today, -30) && o.date <= snap.today);
+  const daysToEnd = Math.max(1, Math.round((Date.parse(end) - Date.parse(snap.today)) / 86_400_000) + 1);
+  const living = Math.round((recent.reduce((s, o) => s + o.amount, 0) / 30) * daysToEnd);
+  const budget = dailyBudget(snap, { end, recommended: rec, debtReserve, nextMonth: keepForNext, saveOn, saveFundedBy: mainIncome?.planned?.id, living });
   const { save, shortage } = budget;
   const cashGap: SavingAdvice['cashGap'] = shortage;
   const segs = budget.segments;

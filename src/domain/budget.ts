@@ -29,6 +29,10 @@ export interface DailyBudget {
   shortage: { amount: Francs; date: CivilDate } | null;
   /** Vrai si les versements d'épargne prévus sont suspendus ce mois-ci parce que l'argent manque. */
   savingsPaused: boolean;
+  /** Versements d'objectif du mois : prévus, et ce que le budget permet vraiment. */
+  goals: { planned: Francs; possible: Francs };
+  /** Ce qui peut être mis de côté ce mois-ci au total (vie courante estimée déjà gardée). */
+  capacity: Francs;
   /** Épargne conseillée en plus des versements déjà prévus, et quand. */
   save: Francs;
   saveOn: CivilDate;
@@ -112,6 +116,8 @@ export interface BudgetInput {
   saveOn: CivilDate;
   /** L'entrée qui finance l'épargne ce jour-là (elle passe alors après cette entrée). */
   saveFundedBy?: string;
+  /** Vie courante estimée d'ici la fin du mois (nourriture, transport…) : l'épargne ne la prend jamais. */
+  living?: Francs;
 }
 
 export function dailyBudget(snap: Snapshot, input: BudgetInput): DailyBudget {
@@ -124,26 +130,37 @@ export function dailyBudget(snap: Snapshot, input: BudgetInput): DailyBudget {
     ...reserve('mois-suivant', 'Début du mois suivant', input.nextMonth, end),
   ];
 
-  // Si l'argent manque même sans épargne programmée, les versements prévus du mois sont suspendus.
+  // 1. Sans aucune épargne : y a-t-il un manque d'ici la fin du mois ?
   const noGoals: Snapshot = { ...snap, goals: (snap.goals ?? []).map((g) => ({ ...g, fromWalletId: undefined })) };
+  const fc0 = forecast(noGoals, 'standard', reserves, 70);
+  const l0 = lowest(fc0, end);
+  const shortage = l0.low < 0 ? { amount: -l0.low, date: l0.firstNeg ?? snap.today } : null;
+
+  // 2. Ce qu'on peut vraiment épargner : le plus bas d'ici la fin du mois, moins la vie courante estimée.
+  // (l'épargne se fait le jour où l'argent arrive : seuls comptent les soldes à partir de ce jour-là)
+  const capacity = shortage ? 0 : Math.max(0, lowest(fc0, end, saveOn).low - (input.living ?? 0));
+
+  // 3. Versements d'objectif prévus ce mois-ci, ramenés à ce que le budget permet.
   const withGoals = forecast(snap, 'standard', reserves, 70);
-  const lowWith = lowest(withGoals, end);
-  const paused = lowWith.low < 0 && (snap.goals ?? []).some((g) => g.status === 'actif' && g.fromWalletId);
-  const base = paused ? noGoals : snap;
-  const fc = paused ? forecast(noGoals, 'standard', reserves, 70) : withGoals;
-  const l = paused ? lowest(fc, end) : lowWith;
-  const shortage = l.low < 0 ? { amount: -l.low, date: l.firstNeg ?? snap.today } : null;
+  const goalItems = withGoals.events.filter((e) => e.date <= end && e.item.source === 'epargne');
+  const plannedGoals = goalItems.reduce((s, e) => s + e.item.amount, 0);
+  const possible = Math.min(plannedGoals, capacity);
+  const adjusted = possible < plannedGoals;
+  const goalReserve = adjusted && possible > 0 && goalItems[0]
+    ? [{ ...goalItems[0].item, id: 'reserve-objectif', label: `${goalItems[0].item.label} (ajusté)`, amount: possible }]
+    : [];
+  const base = adjusted ? noGoals : snap;
+  const baseReserves = [...reserves, ...goalReserve];
+  const fc = adjusted ? forecast(noGoals, 'standard', baseReserves, 70) : withGoals;
 
-  // Épargne conseillée : en plus des versements déjà prévus, et seulement ce qui reste libre à partir du jour choisi.
-  const planned = fc.events.filter((e) => e.date <= end && e.item.source === 'epargne').reduce((s, e) => s + e.item.amount, 0);
-  const freeAfter = shortage ? 0 : Math.max(0, lowest(fc, end, saveOn).low);
-  const save = Math.max(0, Math.min(input.recommended - planned, freeAfter));
-
+  // 4. Épargne conseillée en plus : seulement ce qui reste une fois les versements prévus faits.
+  const save = Math.max(0, Math.min(input.recommended - possible, capacity - possible));
   const saving = reserve('epargne', 'Épargne conseillée', save, saveOn).map((x) => ({ ...x, fundedByIncomeId: input.saveFundedBy }));
-  const final = save > 0 ? forecast(base, 'standard', [...reserves, ...saving], 70) : fc;
+  const final = save > 0 ? forecast(base, 'standard', [...baseReserves, ...saving], 70) : fc;
   const segments = segmentsOf(final, snap.today, end);
   return {
-    today: segments[0]?.perDay ?? 0, segments, shortage, savingsPaused: paused, save, saveOn,
+    today: segments[0]?.perDay ?? 0, segments, shortage, savingsPaused: plannedGoals > 0 && possible === 0, save, saveOn,
+    goals: { planned: plannedGoals, possible }, capacity,
     reserves: { debts: input.debtReserve, nextMonth: input.nextMonth }, end,
   };
 }

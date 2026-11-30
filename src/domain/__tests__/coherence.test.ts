@@ -72,3 +72,22 @@ describe('un seul budget du jour pour tous les écrans', () => {
     expect(forecast(s).events.some((e) => e.item.source === 'epargne')).toBe(false);
   });
 });
+
+describe('coussin de sécurité adapté au budget', () => {
+  // 100 000 F sur le compte, loyer 40 000 F le 20, coussin prévu à 60 000 F par mois, 1 000 F/jour de vie courante.
+  const s: Snapshot = {
+    today: '2026-11-10',
+    wallets: [{ id: 'w', name: 'Wave', kind: 'wave', everyday: true, balance: 100_000 }, { id: 'e', name: 'Épargne', kind: 'epargne', everyday: false, balance: 0 }],
+    planned: [],
+    operations: Array.from({ length: 30 }, (_, i) => ({ id: `o${i}`, kind: 'sortie' as const, walletId: 'w', amount: 1_000, date: `2026-10-${String(12 + (i % 19)).padStart(2, '0')}`, label: 'Repas' })),
+    recurring: [rule('l', 'Loyer', 'sortie', 40_000, 20)],
+    goals: [{ id: 'g', name: 'Coussin', target: 720_000, date: '2027-11-10', pocketWalletId: 'e', fromWalletId: 'w', plannedDay: 25, status: 'actif', movements: [] }],
+  };
+  it('le versement prévu est ramené à ce qui reste vraiment (vie courante gardée)', () => {
+    const p = monthPlan(s);
+    expect(p.budget.goals.planned).toBe(60_000);
+    // 100 000 − 40 000 = 60 000 F au plus bas, moins 21 jours × 1 000 F de vie courante = 39 000 F possibles
+    expect(p.budget.goals.possible).toBe(39_000);
+    expect(p.budget.today).toBeGreaterThanOrEqual(1_000);
+  });
+});

@@ -11,7 +11,7 @@ import { useWrite } from '@/data/use-write';
 import { confirmAction } from '@/lib/confirm';
 import {
   addDays, adviseSavings, formatDateCourt, formatDateFr, formatFcfa, goalRemaining, goalSchedule, incomeStats, parseFcfa, progressOf,
-  currentCycle, upcomingEssentials, type SavingsGoal, type Snapshot,
+  currentCycle, monthPlan, upcomingEssentials, type SavingsGoal, type Snapshot,
 } from '@/domain';
 
 function advice(snap: Snapshot) {
@@ -33,7 +33,10 @@ export default function Epargne() {
   const goals = snapshot.goals ?? [];
   const saved = pockets.reduce((s, w) => s + w.balance, 0);
   const { a, st, essentials } = advice(snapshot);
-  const capacity = Math.max(0, a.recommended);
+  // Ce que le budget du mois permet vraiment (même calcul que l'accueil : factures, dettes, vie courante gardées).
+  const plan = monthPlan(snapshot);
+  const thisMonth = plan.budget.goals.possible + plan.budget.save;
+  const capacity = Math.max(0, Math.min(a.recommended, plan.budget.capacity || a.recommended));
 
   return (
     <Screen title="Épargne" help={<Aide k="epargne" size={26} />}>
@@ -55,7 +58,15 @@ export default function Epargne() {
           <Ionicons name="bulb-outline" size={22} color={C.violet} />
           <Text style={{ fontSize: 17, fontWeight: '700', color: C.texte, flex: 1 }}>Combien mettre de côté ?</Text>
         </View>
-        <Label>Visez <Text style={{ fontWeight: '800' }}>{formatFcfa(a.recommended)}</Text> par mois, et au moins {formatFcfa(a.minimum)} les mois difficiles.</Label>
+        <Label>Ce mois-ci, votre budget permet de mettre de côté <Text style={{ fontWeight: '800' }}>{formatFcfa(thisMonth)}</Text>, une fois vos factures, vos dettes et votre vie courante gardées.</Label>
+        {plan.budget.goals.possible < plan.budget.goals.planned ? (
+          <Status tone="attention">
+            {plan.budget.goals.possible === 0
+              ? `Versements en pause ce mois-ci : il ne vous resterait pas assez (prévu : ${formatFcfa(plan.budget.goals.planned)}).`
+              : `Versement ramené à ${formatFcfa(plan.budget.goals.possible)} au lieu de ${formatFcfa(plan.budget.goals.planned)} : c’est ce que votre fin de mois permet.`}
+          </Status>
+        ) : null}
+        <Label muted>Repère : viser {formatFcfa(a.recommended)} par mois quand c’est possible, et au moins {formatFcfa(a.minimum)} les mois difficiles.</Label>
         {st.smallMonthly ? (
           <Label>Astuce : à chaque petite somme reçue, mettez-en {Math.round(a.smallIncomeRule.rate * 100)} % de côté tout de suite.</Label>
         ) : null}
@@ -116,7 +127,12 @@ function GoalCard({ goal, capacity }: { goal: SavingsGoal; capacity: number }) {
   const progress = progressOf(goal);
   const pct = Math.min(100, Math.round((progress / goal.target) * 100));
   const schedule = goalSchedule(goal, snapshot!.today, capacity || undefined);
-  const next = schedule.installments[0];
+  const next0 = schedule.installments[0];
+  // Ce mois-ci, le versement est ramené à ce que le budget permet (réparti entre les objectifs au prorata).
+  const b = snapshot ? monthPlan(snapshot).budget : null;
+  const ratio = b && b.goals.planned > 0 ? b.goals.possible / b.goals.planned : 1;
+  const inMonth = next0 && next0.date.slice(0, 7) === snapshot!.today.slice(0, 7);
+  const next = next0 && inMonth && ratio < 1 ? { ...next0, amount: Math.floor(next0.amount * ratio), reduced: true } : next0 ? { ...next0, reduced: false } : null;
 
   const move = () =>
     amount && open && mv.run((repo, clientKey) => repo.moveGoal({ clientKey, goalId: goal.id, walletId, amount, date: snapshot!.today, withdraw: open === 'retirer' }))
@@ -175,6 +191,7 @@ function GoalCard({ goal, capacity }: { goal: SavingsGoal; capacity: number }) {
               <Text style={{ fontSize: 17, fontWeight: '700', color: C.texte }}>Prochain versement</Text>
               <Text style={{ fontSize: 16, color: C.texte }}>{formatDateCourt(next.date)}</Text>
               <Pill>{formatFcfa(next.amount)} CFA</Pill>
+              {next.reduced ? <Text style={{ fontSize: 14, color: C.attention }}>Ajusté à votre budget ce mois-ci (prévu : {formatFcfa(next0!.amount)})</Text> : null}
             </View>
           </View>
         </Card>
