@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import {
   addDays, type CategoryCap, type CivilDate, type CycleSettings, type Debt, type IntentRecord, type LoanRecord, type OccurrenceOverride, type Operation,
-  type PlannedItem, type RecurringRule, type SavingsGoal, type Wallet,
+  type PlannedItem, type RecurringRule, type SavingsGoal, type Wallet, type Profile,
 } from '@/domain';
 
 import {
@@ -79,6 +79,10 @@ export class SupabaseRepository implements FinanceRepository {
         }),
       ),
       operations: operations.filter((o) => o.date >= from),
+      profile: {
+        firstName: st?.first_name ?? undefined, lastName: st?.last_name ?? undefined,
+        country: st?.country ?? 'CI', currency: st?.currency ?? 'XOF', avatarPath: st?.avatar_path ?? undefined,
+      },
       cycle: {
         startDay: st?.cycle_start_day ?? 1, freeStart: st?.free_start ?? undefined, freeNextStart: st?.free_next_start ?? undefined,
       } satisfies CycleSettings,
@@ -209,6 +213,41 @@ export class SupabaseRepository implements FinanceRepository {
     await run(this.db.from('user_settings').upsert({
       cycle_start_day: c.startDay, free_start: c.freeStart ?? null, free_next_start: c.freeNextStart ?? null,
     }, { onConflict: 'user_id' }));
+  }
+
+  async saveProfile(p: Partial<Profile>) {
+    const row: Record<string, unknown> = {};
+    if (p.firstName !== undefined) row.first_name = p.firstName.trim().slice(0, 40) || null;
+    if (p.lastName !== undefined) row.last_name = p.lastName.trim().slice(0, 40) || null;
+    if (p.country) row.country = p.country;
+    if (p.currency) row.currency = p.currency;
+    if (p.avatarPath !== undefined) row.avatar_path = p.avatarPath || null;
+    await run(this.db.from('user_settings').upsert(row, { onConflict: 'user_id' }));
+  }
+
+  async setAvatar(localUri: string, mimeType: string) {
+    const { data: u } = await this.db.auth.getUser();
+    if (!u.user) throw new RefusedError('Reconnectez-vous puis réessayez.');
+    const ext = mimeType === 'image/png' ? 'png' : mimeType === 'image/webp' ? 'webp' : 'jpg';
+    // Nom unique à chaque changement : l'ancienne photo n'est pas resservie depuis un cache.
+    const path = `${u.user.id}/profil-${Date.now()}.${ext}`;
+    let body: ArrayBuffer;
+    try {
+      body = await (await fetch(localUri)).arrayBuffer();
+    } catch {
+      throw new RefusedError('Impossible de lire cette photo.');
+    }
+    await run(this.db.storage.from('avatars').upload(path, body, { contentType: mimeType, upsert: true }));
+    const { data: old } = await this.db.from('user_settings').select('avatar_path').maybeSingle();
+    await this.saveProfile({ avatarPath: path });
+    const prev = (old as { avatar_path?: string } | null)?.avatar_path;
+    if (prev && prev !== path) await this.db.storage.from('avatars').remove([prev]);
+    return path;
+  }
+
+  async avatarUrl(path: string) {
+    const { data } = await this.db.storage.from('avatars').createSignedUrl(path, 3600);
+    return data?.signedUrl ?? null;
   }
 
   async setCategoryCap(c: CategoryCap) {

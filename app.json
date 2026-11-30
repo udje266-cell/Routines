@@ -54,6 +54,14 @@
         {
           "faceIDPermission": "Mes Finances utilise Face ID pour protéger l’accès à votre budget."
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Mes Finances utilise une photo de votre galerie pour votre profil.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
       ]
     ],
     "experiments": {

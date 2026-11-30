@@ -4,17 +4,18 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Aide, VisiteGuidee } from '@/components/aide';
+import { Avatar } from '@/components/avatar';
 import { OperationLine } from '@/components/operation-line';
 import { DayPanel, MonthCalendar, PlanCard } from '@/components/month-calendar';
 import { CycleRing } from '@/components/ring';
 import { Button, C, Card, Label, Pill, Row, Screen, Status, SummaryCard } from '@/components/ui';
 import { useFinance } from '@/data/finance-context';
 import { useWrite } from '@/data/use-write';
-import { addDays, advise, currentCycle, cycleDay, formatDateCourt, formatDateFr, formatFcfa, forecast, monthBounds, monthPlan, progressOf } from '@/domain';
+import { addDays, advise, currentCycle, cycleDay, formatDateCourt, formatDateFr, formatFcfa, formatMoneyLong, forecast, greeting, monthBounds, monthPlan, progressOf } from '@/domain';
 import { itemIcon } from '@/lib/categories';
 import { confirmAction } from '@/lib/confirm';
 
-const F = (n: number) => `${formatFcfa(n).replace(/ F$/, '')} F CFA`;
+const F = (n: number) => formatMoneyLong(n);
 
 export default function Aujourdhui() {
   const { snapshot, status, repo, prefs, prefsLoaded, setPrefs } = useFinance();
@@ -43,6 +44,9 @@ export default function Aujourdhui() {
   // Le même calcul que le plan du mois : un seul chiffre partout.
   const b = plan.budget;
   const [now, then] = b.segments;
+  // « Bonjour Uriel » le matin, « Bon après-midi », « Bonsoir », « Bonne nuit » selon l'heure du téléphone.
+  const first = snapshot.profile?.firstName?.trim();
+  const hello = `${greeting(new Date().getHours())}${first ? ` ${first}` : ''}`;
   // Les entrées et sorties prévues à la main (elles ne sont pas encore des opérations : on les montre à part).
   const upcoming = [...snapshot.planned].filter((p) => p.date >= today).sort((x, y) => (x.date < y.date ? -1 : 1)).slice(0, 5);
   const when = (date: string) => (date === today ? 'Aujourd’hui' : date === addDays(today, 1) ? 'Demain' : formatDateCourt(date));
@@ -60,7 +64,14 @@ export default function Aujourdhui() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.fond }}>
-    <Screen title="Aujourd’hui" subtitle={formatDateFr(today)} help={<Aide k="calendrier" size={26} />}>
+    <Screen title={hello} subtitle={formatDateFr(today)} help={
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginLeft: 'auto' }}>
+        <Aide k="calendrier" size={26} />
+        <Pressable onPress={() => router.push('/profil')} accessibilityRole="button" accessibilityLabel="Mon profil" hitSlop={8}>
+          <Avatar size={46} />
+        </Pressable>
+      </View>
+    }>
       <VisiteGuidee visible={tour} onClose={endTour} />
       {repo?.mode === 'demo' ? <Card tone="attention"><Status tone="attention">Exemple avec de faux chiffres : rien n’est enregistré.</Status></Card> : null}
 

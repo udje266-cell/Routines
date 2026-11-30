@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { addDays, type CivilDate, daysInMonth, formatDateFr, formatFcfa } from '@/domain';
+import { addDays, type CivilDate, currencyLong, daysInMonth, formatDateFr, formatFcfa } from '@/domain';
 
 import { C } from './ui';
 
@@ -47,7 +47,7 @@ export function AmountField({ label, value, onChange, error, autoFocus, hint }: 
           style={s.amountInput}
           maxLength={16}
         />
-        <Text style={s.currency} importantForAccessibility="no">F CFA</Text>
+        <Text style={s.currency} importantForAccessibility="no">{currencyLong()}</Text>
       </View>
       {hint ? <Text style={s.hint}>{hint}</Text> : null}
       {error ? <Text style={s.error} accessibilityLiveRegion="polite">⚠ {error}</Text> : null}

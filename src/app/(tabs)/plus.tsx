@@ -31,7 +31,11 @@ const GROUPS: { title: string; items: Item[] }[] = [
   },
   {
     title: 'Mon compte',
-    items: [{ href: '/reglages', icon: 'settings-outline', title: 'Réglages', sub: 'Empreinte, rappels, suppression du compte' }],
+    items: [
+      { href: '/profil', icon: 'person-circle-outline', title: 'Mon profil', sub: 'Photo, prénom, pays et monnaie' },
+      { href: '/convertisseur', icon: 'swap-horizontal-outline', title: 'Convertisseur de devises', sub: 'Taux du jour, mis à jour chaque jour' },
+      { href: '/reglages', icon: 'settings-outline', title: 'Réglages', sub: 'Empreinte, rappels, suppression du compte' },
+    ],
   },
 ];
 

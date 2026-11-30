@@ -6,7 +6,7 @@ import { Switch, Text, View } from 'react-native';
 import { Button, C, Label, Pill, Screen, Status } from '@/components/ui';
 import { useFinance } from '@/data/finance-context';
 import { useWrite } from '@/data/use-write';
-import { formatDateCourt, formatFcfa } from '@/domain';
+import { formatDateCourt, formatFcfa, formatMoneyLong } from '@/domain';
 import { categoryLabel, CATEGORY_TILES } from '@/lib/categories';
 
 /** Un achat mis en pause : le revoir (relancer la simulation) ou y renoncer. */
@@ -28,7 +28,7 @@ export default function AchatEnPause() {
         <View style={{ width: 1, alignSelf: 'stretch', backgroundColor: 'rgba(30,24,59,0.2)' }} />
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 18, fontWeight: '700', color: C.texte }}>{intent.label ?? categoryLabel(intent.category)}</Text>
-          <Text style={{ fontSize: 30, fontWeight: '800', color: C.texte }} adjustsFontSizeToFit numberOfLines={1}>{formatFcfa(intent.amount)} CFA</Text>
+          <Text style={{ fontSize: 30, fontWeight: '800', color: C.texte }} adjustsFontSizeToFit numberOfLines={1}>{formatMoneyLong(intent.amount)}</Text>
         </View>
       </View>
       <View style={{ alignItems: 'center' }}><Pill>À revoir le {formatDateCourt(intent.date)}</Pill></View>

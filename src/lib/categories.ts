@@ -22,7 +22,9 @@ export const WALLET_TILES: { value: WalletKind; label: string; icon: Icon }[] = 
   { value: 'wave', label: 'Wave', icon: 'phone-portrait-outline' },
   { value: 'orange_money', label: 'Orange Money', icon: 'phone-portrait-outline' },
   { value: 'especes', label: 'Espèces', icon: 'cash-outline' },
+  { value: 'mobile_money', label: 'Autre mobile money', icon: 'phone-portrait-outline' },
   { value: 'banque', label: 'Banque', icon: 'business-outline' },
+  { value: 'carte', label: 'Carte bancaire', icon: 'card-outline' },
   { value: 'epargne', label: 'Épargne', icon: 'leaf-outline' },
 ];
 

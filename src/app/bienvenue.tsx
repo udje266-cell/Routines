@@ -3,12 +3,13 @@ import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 
-import { AmountField, DayOfMonthField } from '@/components/inputs';
-import { Button, C, Card, Label, Screen, Status } from '@/components/ui';
+import { AmountField, DayOfMonthField, TileChoice } from '@/components/inputs';
+import { Button, C, Card, Field, Label, Screen, Status } from '@/components/ui';
 import { useFinance } from '@/data/finance-context';
 import { useWrite } from '@/data/use-write';
 import { ensurePermission } from '@/lib/notifications';
-import { addDays, formatFcfa, monthlyDate, type WalletKind } from '@/domain';
+import { addDays, CURRENCIES, formatFcfa, monthlyDate, setCurrency, type WalletKind } from '@/domain';
+import { countryOf, COUNTRIES, walletChoices } from '@/lib/pays';
 
 /**
  * Configuration guidée au premier lancement : quatre questions simples, des réponses toutes prêtes,
@@ -18,27 +19,34 @@ import { addDays, formatFcfa, monthlyDate, type WalletKind } from '@/domain';
 type Account = { kind: WalletKind; name: string; on: boolean; balance: number | null };
 type Bill = { key: string; label: string; category: string; icon: keyof typeof Ionicons.glyphMap; on: boolean; amount: number | null; day: number };
 
-const STEPS = ['Mon argent', 'Mon salaire', 'Mes factures', 'Ma sécurité'];
+const STEPS = ['Moi', 'Mon argent', 'Mon salaire', 'Mes factures', 'Ma sécurité'];
 
 export default function Bienvenue() {
   const { snapshot, prefs, setPrefs } = useFinance();
   const today = snapshot?.today ?? '2026-01-01';
   const [step, setStep] = useState(0);
   const [evening, setEvening] = useState(true);
-  const [accounts, setAccounts] = useState<Account[]>([
-    { kind: 'wave', name: 'Wave', on: true, balance: null },
-    { kind: 'orange_money', name: 'Orange Money', on: false, balance: null },
-    { kind: 'especes', name: 'Espèces', on: true, balance: null },
-    { kind: 'banque', name: 'Banque', on: false, balance: null },
-  ]);
+  const [firstName, setFirstName] = useState(snapshot?.profile?.firstName ?? '');
+  const [lastName, setLastName] = useState(snapshot?.profile?.lastName ?? '');
+  const [country, setCountry] = useState(snapshot?.profile?.country ?? 'CI');
+  const [currency, setCurrencyCode] = useState(countryOf(country).currency);
+  const accountsFor = (code: string): Account[] => walletChoices(code).map((x, i) => ({ ...x, on: i === 0 || x.kind === 'especes', balance: null }));
+  const [accounts, setAccounts] = useState<Account[]>(accountsFor(country));
+  const chooseCountry = (code: string) => {
+    setCountry(code);
+    setCurrencyCode(countryOf(code).currency);
+    setCurrency(countryOf(code).currency);
+    setAccounts(accountsFor(code));
+    setSalaryAccount(walletChoices(code)[0].name);
+  };
   const [hasSalary, setHasSalary] = useState(true);
   const [salary, setSalary] = useState<number | null>(null);
   const [payDay, setPayDay] = useState(28);
-  const [salaryAccount, setSalaryAccount] = useState<WalletKind>('wave');
+  const [salaryAccount, setSalaryAccount] = useState(walletChoices(snapshot?.profile?.country ?? 'CI')[0].name);
   const [bills, setBills] = useState<Bill[]>([
     { key: 'loyer', label: 'Loyer', category: 'Logement', icon: 'home-outline', on: true, amount: null, day: 5 },
-    { key: 'cie', label: 'Électricité (CIE)', category: 'Logement', icon: 'flash-outline', on: true, amount: null, day: 15 },
-    { key: 'sodeci', label: 'Eau (SODECI)', category: 'Logement', icon: 'water-outline', on: true, amount: null, day: 15 },
+    { key: 'cie', label: (snapshot?.profile?.country ?? 'CI') === 'CI' ? 'Électricité (CIE)' : 'Électricité', category: 'Logement', icon: 'flash-outline', on: true, amount: null, day: 15 },
+    { key: 'sodeci', label: (snapshot?.profile?.country ?? 'CI') === 'CI' ? 'Eau (SODECI)' : 'Eau', category: 'Logement', icon: 'water-outline', on: true, amount: null, day: 15 },
     { key: 'internet', label: 'Internet / téléphone', category: 'Communication', icon: 'wifi-outline', on: false, amount: null, day: 5 },
     { key: 'transport', label: 'Transport du mois', category: 'Transport', icon: 'bus-outline', on: false, amount: null, day: 1 },
     { key: 'tontine', label: 'Tontine', category: 'Famille', icon: 'people-outline', on: false, amount: null, day: 28 },
@@ -48,8 +56,8 @@ export default function Bienvenue() {
   const [savingGoal, setSavingGoal] = useState(true);
   const w = useWrite('bienvenue');
   // Ce qui a déjà été créé : un réessai après coupure ne crée rien en double.
-  const created = useRef<{ wallets: Partial<Record<WalletKind, string>>; bills: Set<string>; salary: boolean; goal: boolean }>({
-    wallets: {}, bills: new Set(), salary: false, goal: false,
+  const created = useRef<{ wallets: Record<string, string>; bills: Set<string>; salary: boolean; goal: boolean; profile: boolean }>({
+    wallets: {}, bills: new Set(), salary: false, goal: false, profile: false,
   });
 
   const chosen = accounts.filter((a) => a.on);
@@ -62,21 +70,27 @@ export default function Bienvenue() {
 
   function next() {
     w.setError(null);
-    if (step === 0) {
+    if (step === 0 && !firstName.trim()) return w.setError('Indiquez votre prénom.');
+    if (step === 1) {
       if (!chosen.length) return w.setError('Choisissez au moins un compte.');
       if (chosen.some((a) => a.balance === null)) return w.setError('Indiquez combien il y a sur chaque compte (0 si vide).');
     }
-    if (step === 1 && hasSalary && !salary) return w.setError('Indiquez votre salaire, ou choisissez « Pas de salaire fixe ».');
-    if (step === 2 && bills.some((b) => b.on && !b.amount)) return w.setError('Indiquez le montant de chaque facture cochée, ou décochez-la.');
+    if (step === 2 && hasSalary && !salary) return w.setError('Indiquez votre salaire, ou choisissez « Pas de salaire fixe ».');
+    if (step === 3 && bills.some((b) => b.on && !b.amount)) return w.setError('Indiquez le montant de chaque facture cochée, ou décochez-la.');
     if (step < STEPS.length - 1) setStep(step + 1);
     else finish();
   }
 
   async function finish() {
     const ok = await w.run(async (repo) => {
+      if (!created.current.profile) {
+        // (si le serveur n'a pas encore les colonnes du profil, la configuration continue quand même)
+        await repo.saveProfile({ firstName, lastName, country, currency }).catch(() => {});
+        created.current.profile = true;
+      }
       for (const a of chosen) {
-        if (!created.current.wallets[a.kind])
-          created.current.wallets[a.kind] = await repo.addWallet({ name: a.name, kind: a.kind, everyday: true, openingBalance: a.balance ?? 0 });
+        if (!created.current.wallets[a.name])
+          created.current.wallets[a.name] = await repo.addWallet({ name: a.name, kind: a.kind, everyday: true, openingBalance: a.balance ?? 0 });
       }
       const main = created.current.wallets[salaryAccount] ?? Object.values(created.current.wallets)[0]!;
       if (hasSalary && salary && !created.current.salary) {
@@ -89,11 +103,11 @@ export default function Bienvenue() {
         created.current.bills.add(b.key);
       }
       if (savingGoal && monthlyBills > 0 && !created.current.goal) {
-        if (!created.current.wallets.epargne)
-          created.current.wallets.epargne = await repo.addWallet({ name: 'Épargne', kind: 'epargne', everyday: false, openingBalance: 0 });
+        if (!created.current.wallets['Épargne'])
+          created.current.wallets['Épargne'] = await repo.addWallet({ name: 'Épargne', kind: 'epargne', everyday: false, openingBalance: 0 });
         await repo.addGoal({
           name: 'Coussin de sécurité', target: monthlyBills * 3, date: addDays(today, 365),
-          pocketWalletId: created.current.wallets.epargne, fromWalletId: main, plannedDay: Math.min(28, payDay + 1),
+          pocketWalletId: created.current.wallets['Épargne'], fromWalletId: main, plannedDay: Math.min(28, payDay + 1),
         });
         created.current.goal = true;
       }
@@ -116,10 +130,23 @@ export default function Bienvenue() {
 
       {step === 0 ? (
         <>
+          <Text style={{ fontSize: 24, fontWeight: '800', color: C.texte }} accessibilityRole="header">Faisons connaissance</Text>
+          <Field label="Prénom" icon="person-outline" value={firstName} onChangeText={setFirstName} placeholder="Ex. Uriel" />
+          <Field label="Nom (facultatif)" icon="person-outline" value={lastName} onChangeText={setLastName} />
+          <TileChoice label="Votre pays" rowIcon="earth-outline" value={country} onChange={chooseCountry}
+            options={COUNTRIES.map((c) => ({ value: c.code, label: `${c.flag} ${c.name}`, icon: 'flag-outline' as const }))} />
+          <TileChoice label="Votre monnaie" rowIcon="cash-outline" value={currency} onChange={(v) => { setCurrencyCode(v); setCurrency(v); }}
+            options={Object.entries(CURRENCIES).map(([code, c]) => ({ value: code, label: `${c.name} (${c.long})`, icon: 'cash-outline' as const }))} />
+          <Label muted>Les comptes proposés à l’étape suivante dépendent de votre pays (Wave, Airtel Money, MTN MoMo…).</Label>
+        </>
+      ) : null}
+
+      {step === 1 ? (
+        <>
           <Text style={{ fontSize: 24, fontWeight: '800', color: C.texte }} accessibilityRole="header">Où est votre argent ?</Text>
-          <Label muted>Cochez vos comptes et indiquez ce qu’il y a dessus aujourd’hui. Pas besoin d’être exact au franc près.</Label>
+          <Label muted>Cochez vos comptes et indiquez ce qu’il y a dessus aujourd’hui. Pas besoin d’être exact à l’unité près.</Label>
           {accounts.map((a, i) => (
-            <Card key={a.kind}>
+            <Card key={a.name}>
               <Pressable onPress={() => setAccounts(accounts.map((x, j) => (j === i ? { ...x, on: !x.on } : x)))}
                 accessibilityRole="checkbox" accessibilityState={{ checked: a.on }} accessibilityLabel={a.name}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
@@ -135,7 +162,7 @@ export default function Bienvenue() {
         </>
       ) : null}
 
-      {step === 1 ? (
+      {step === 2 ? (
         <>
           <Text style={{ fontSize: 24, fontWeight: '800', color: C.texte }} accessibilityRole="header">Votre salaire</Text>
           <Label muted>C’est lui qui permet de calculer combien vous pouvez dépenser chaque jour jusqu’à la prochaine paie.</Label>
@@ -155,10 +182,10 @@ export default function Bienvenue() {
               <Label muted>Il arrive sur :</Label>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {chosen.map((a) => (
-                  <Pressable key={a.kind} onPress={() => setSalaryAccount(a.kind)} accessibilityRole="radio" accessibilityState={{ checked: salaryAccount === a.kind }}
+                  <Pressable key={a.name} onPress={() => setSalaryAccount(a.name)} accessibilityRole="radio" accessibilityState={{ checked: salaryAccount === a.name }}
                     style={{ paddingHorizontal: 16, minHeight: 44, borderRadius: 22, justifyContent: 'center',
-                      backgroundColor: salaryAccount === a.kind ? C.marine : '#fff', borderWidth: 1, borderColor: salaryAccount === a.kind ? C.marine : C.lavande }}>
-                    <Text style={{ color: salaryAccount === a.kind ? '#fff' : C.texte, fontWeight: '600' }}>{a.name}</Text>
+                      backgroundColor: salaryAccount === a.name ? C.marine : '#fff', borderWidth: 1, borderColor: salaryAccount === a.name ? C.marine : C.lavande }}>
+                    <Text style={{ color: salaryAccount === a.name ? '#fff' : C.texte, fontWeight: '600' }}>{a.name}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -169,7 +196,7 @@ export default function Bienvenue() {
         </>
       ) : null}
 
-      {step === 2 ? (
+      {step === 3 ? (
         <>
           <Text style={{ fontSize: 24, fontWeight: '800', color: C.texte }} accessibilityRole="header">Vos factures de chaque mois</Text>
           <Label muted>Ce que vous payez obligatoirement tous les mois. L’application les mettra de côté pour vous et vous préviendra.</Label>
@@ -194,7 +221,7 @@ export default function Bienvenue() {
         </>
       ) : null}
 
-      {step === 3 ? (
+      {step === 4 ? (
         <>
           <Text style={{ fontSize: 24, fontWeight: '800', color: C.texte }} accessibilityRole="header">Un coussin de sécurité</Text>
           <Label>

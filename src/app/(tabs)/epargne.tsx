@@ -10,7 +10,7 @@ import { useFinance } from '@/data/finance-context';
 import { useWrite } from '@/data/use-write';
 import { confirmAction } from '@/lib/confirm';
 import {
-  addDays, adviseSavings, formatDateCourt, formatDateFr, formatFcfa, goalRemaining, goalSchedule, incomeStats, parseFcfa, progressOf,
+  addDays, adviseSavings, formatDateCourt, formatDateFr, formatFcfa, formatMoneyLong, goalRemaining, goalSchedule, incomeStats, parseFcfa, progressOf,
   currentCycle, monthPlan, upcomingEssentials, type SavingsGoal, type Snapshot,
 } from '@/domain';
 
@@ -190,7 +190,7 @@ function GoalCard({ goal, capacity }: { goal: SavingsGoal; capacity: number }) {
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={{ fontSize: 17, fontWeight: '700', color: C.texte }}>Prochain versement</Text>
               <Text style={{ fontSize: 16, color: C.texte }}>{formatDateCourt(next.date)}</Text>
-              <Pill>{formatFcfa(next.amount)} CFA</Pill>
+              <Pill>{formatMoneyLong(next.amount)}</Pill>
               {next.reduced ? <Text style={{ fontSize: 14, color: C.attention }}>Ajusté à votre budget ce mois-ci (prévu : {formatFcfa(next0!.amount)})</Text> : null}
             </View>
           </View>

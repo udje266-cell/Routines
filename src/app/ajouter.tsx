@@ -8,7 +8,8 @@ import { Button, C, Choice, Field, Screen, Status } from '@/components/ui';
 import { useFinance } from '@/data/finance-context';
 import { useWrite } from '@/data/use-write';
 import { addDays, formatFcfa, type WalletKind } from '@/domain';
-import { CATEGORY_TILES, categoryLabel, WALLET_TILES, walletIcon } from '@/lib/categories';
+import { CATEGORY_TILES, categoryLabel, walletIcon } from '@/lib/categories';
+import { walletChoices } from '@/lib/pays';
 
 type Type = 'depense' | 'revenu' | 'transfert' | 'mensuelle' | 'sortie' | 'rentree' | 'portefeuille' | 'tontine' | 'solde';
 
@@ -97,7 +98,7 @@ function AjouterForm() {
     if (type === 'transfert' && (!toWalletId || toWalletId === walletId)) return setError('Choisissez deux comptes différents.');
     if (type !== 'portefeuille' && !walletId) return setError('Choisissez le compte.');
     if (real && date > today) return setError('Cette date est dans le futur : utilisez « À payer plus tard » ou « Argent attendu ».');
-    if (['portefeuille', 'mensuelle'].includes(type) && !name.trim()) return setError('Donnez-lui un nom.');
+    if (type === 'mensuelle' && !name.trim()) return setError('Donnez-lui un nom.');
     const fixWallet = wallets.find((w) => w.id === walletId);
     const diff = type === 'solde' && fixWallet ? amount - fixWallet.balance : 0;
     if (type === 'solde' && diff === 0) return setError('Le solde est déjà juste : rien à corriger.');
@@ -106,9 +107,11 @@ function AjouterForm() {
       : incomeType === 'petite' ? 'Petite somme' : 'Salaire');
     const ok = await run(async (repo, clientKey) => {
       switch (type) {
-        case 'portefeuille':
-          await repo.addWallet({ name: label, kind, everyday: kind !== 'epargne', openingBalance: amount });
+        case 'portefeuille': {
+          const o = name.trim() ? { name: name.trim(), kind } : accountOptions[0];
+          await repo.addWallet({ name: o.name, kind: o.kind, everyday: o.kind !== 'epargne', openingBalance: amount });
           return;
+        }
         case 'depense':
           return repo.recordOperation({ clientKey, kind: 'sortie', walletId, amount, date, label, category });
         case 'mensuelle': {
@@ -151,6 +154,9 @@ function AjouterForm() {
   // Frais Wave / Orange Money : d'après le dernier transfert sur le même trajet (pas de barème inventé).
   const lastSameRoute = [...(snapshot?.operations ?? [])].reverse().find((o) => o.kind === 'transfert' && o.walletId === walletId && o.toWalletId === toWalletId && (o.fee ?? 0) > 0);
   const suggestedFee = lastSameRoute && amount ? Math.round((amount * lastSameRoute.fee!) / lastSameRoute.amount) : null;
+
+  // Comptes proposés selon le pays du profil (Wave, Airtel Money, MTN MoMo…), plus l'épargne.
+  const accountOptions = [...walletChoices(snapshot?.profile?.country), { name: 'Épargne', kind: 'epargne' as const }];
 
   const accountTiles = (list: typeof wallets) => list.map((w) => ({ value: w.id, label: w.name, icon: walletIcon(w.kind) }));
 
@@ -226,7 +232,9 @@ function AjouterForm() {
 
       {type === 'portefeuille' ? (
         <>
-          <TileChoice label="Quel compte ?" value={kind} onChange={(k) => { setKind(k); setName(WALLET_TILES.find((w) => w.value === k)!.label); }} options={WALLET_TILES} />
+          <TileChoice label="Quel compte ?" rowIcon="wallet-outline" value={name || accountOptions[0].name}
+            onChange={(n) => { const o = accountOptions.find((x) => x.name === n)!; setKind(o.kind); setName(o.name); }}
+            options={accountOptions.map((o) => ({ value: o.name, label: o.name, icon: walletIcon(o.kind) }))} />
           <Field label="Nom" value={name} onChangeText={setName} placeholder="Wave" />
         </>
       ) : (

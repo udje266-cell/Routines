@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
-import { buildReminders, todayAbidjan, type Snapshot } from '@/domain';
+import { buildReminders, setCurrency, todayLocal, type Snapshot } from '@/domain';
 import { cancelReminders, scheduleReminders } from '@/lib/notifications';
 import { clearPrefs, DEFAULT_PREFS, loadPrefs, savePrefs, type DevicePrefs } from '@/lib/preferences';
 import { supabase } from '@/lib/supabase';
@@ -81,8 +81,10 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   const load = useCallback(async (r: FinanceRepository) => {
     setStatus((s) => (s === 'pret' ? s : 'chargement'));
     try {
-      const snap = await r.loadSnapshot(todayAbidjan());
+      const snap = await r.loadSnapshot(todayLocal());
       if (active.current !== r) return;
+      // Montants affichés dans la devise du compte.
+      setCurrency(snap.profile?.currency ?? 'XOF');
       setSnapshot(snap);
       setStatus('pret');
       setError(null);
@@ -143,7 +145,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     () => ({
       repo, restoring, snapshot, status, error,
       onboardingNeeded: repo?.mode === 'compte' && status === 'pret' && !!snapshot && snapshot.wallets.length === 0,
-      startDemo: () => select(new DemoRepository(todayAbidjan())),
+      startDemo: () => select(new DemoRepository(todayLocal())),
       openAccount: () => {
         if (supabase) select(new SupabaseRepository(supabase));
       },

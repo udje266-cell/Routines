@@ -36,6 +36,20 @@ export function todayAbidjan(now: Date = new Date()): CivilDate {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Abidjan' }).format(now);
 }
 
+/** Date du jour là où se trouve le téléphone (l'application sert dans tous les pays). */
+export function todayLocal(now: Date = new Date()): CivilDate {
+  const y = now.getFullYear();
+  return `${y}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+/** Salutation selon l'heure locale. */
+export function greeting(hour: number): string {
+  if (hour >= 5 && hour < 12) return 'Bonjour';
+  if (hour >= 12 && hour < 18) return 'Bon après-midi';
+  if (hour >= 18 && hour < 22) return 'Bonsoir';
+  return 'Bonne nuit';
+}
+
 /** Date affichée au format JJ-MM-AAAA (ex. 05-11-2026). */
 export function formatDateFr(d: CivilDate): string {
   const [y, m, day] = d.split('-');

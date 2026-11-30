@@ -66,7 +66,7 @@ export default function MonBudget() {
         <Label muted>
           Repères Abidjan : woro-woro {REPERES_ABIDJAN.trajet.woroWoro.join('–')} F le trajet, repas local
           {' '}{formatFcfa(REPERES_ABIDJAN.repasLocal.yopougon)}–{formatFcfa(REPERES_ABIDJAN.repasLocal.cocody)}, studio Cocody/Riviera
-          {' '}{REPERES_ABIDJAN.loyerStudio['Cocody/Riviera'].map(formatFcfa).join('–')}.
+          {' '}{REPERES_ABIDJAN.loyerStudio['Cocody/Riviera'].map((n) => formatFcfa(n, 'XOF')).join('–')}.
         </Label>
       </Card>
 

@@ -3,7 +3,7 @@ import { adviseSavings } from './epargne';
 import { addDays, type CivilDate } from './dates';
 import { debtShares, type DebtShare } from './dettes';
 import { allPlanned, forecast } from './forecast';
-import type { Francs } from './money';
+import { formatFcfa, type Francs } from './money';
 import { progressOf } from './objectifs';
 import { incomeStats } from './revenus';
 import type { PlannedItem, Snapshot } from './types';
@@ -64,7 +64,7 @@ export interface SavingAdvice {
   cashGap: { amount: Francs; date: CivilDate } | null;
 }
 
-const F = (n: number) => `${n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} F`;
+const F = (n: number) => formatFcfa(n);
 
 export function monthBounds(day: CivilDate): { start: CivilDate; end: CivilDate } {
   const [y, m] = day.split('-').map(Number);

@@ -36,6 +36,8 @@ export default function RootLayout() {
         <Stack.Screen name="reglages" options={{ title: 'Réglages' }} />
         <Stack.Screen name="achat-en-pause" options={{ title: 'Achat en pause' }} />
         <Stack.Screen name="historique" options={{ title: 'Historique' }} />
+        <Stack.Screen name="profil" options={{ title: 'Mon profil' }} />
+        <Stack.Screen name="convertisseur" options={{ title: 'Convertisseur' }} />
         <Stack.Screen name="operation" options={{ title: 'Modifier', presentation: 'modal' }} />
         <Stack.Screen name="bilan" options={{ title: 'Bilan du mois' }} />
         <Stack.Screen name="enveloppes" options={{ title: 'Limites de dépenses' }} />

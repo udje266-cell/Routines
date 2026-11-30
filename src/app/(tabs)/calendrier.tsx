@@ -6,7 +6,7 @@ import { Pressable, Text, View } from 'react-native';
 import { PlannedActions } from '@/components/planned-actions';
 import { C, Card, Choice, Label, Screen, Status, SummaryCard } from '@/components/ui';
 import { useFinance } from '@/data/finance-context';
-import { forecast, formatDateCourt, formatDateFr, formatFcfa, monthEndOutlook, type ForecastEvent, type ForecastView } from '@/domain';
+import { forecast, formatDateCourt, formatDateFr, formatFcfa, formatMoneyLong, monthEndOutlook, type ForecastEvent, type ForecastView } from '@/domain';
 import { itemIcon } from '@/lib/categories';
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -88,7 +88,7 @@ export default function Calendrier() {
         );
       })}
 
-      <SummaryCard label={`Le ${formatDateFr(out.end)}, vous aurez`} amount={`${formatFcfa(out.endBalance)} CFA`}
+      <SummaryCard label={`Le ${formatDateFr(out.end)}, vous aurez`} amount={`${formatMoneyLong(out.endBalance)}`}
         tone={out.endBalance < 0 ? 'rouge' : 'lavande'} icon="flag-outline">
         <Text style={{ fontSize: 15, color: C.secondaire }}>
           Aujourd’hui : {formatFcfa(fc.start.total)}.{lowest && lowest.total < out.endBalance

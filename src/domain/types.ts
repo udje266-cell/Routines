@@ -7,7 +7,7 @@ import type { SavingsGoal } from './objectifs';
 import type { RecurringRule } from './recurrence';
 import type { Operation } from './revenus';
 
-export type WalletKind = 'especes' | 'wave' | 'orange_money' | 'banque' | 'epargne';
+export type WalletKind = 'especes' | 'wave' | 'orange_money' | 'mobile_money' | 'banque' | 'carte' | 'epargne';
 
 export interface Wallet {
   id: string;
@@ -76,4 +76,16 @@ export interface Snapshot {
   cycle?: CycleSettings;
   recurring?: RecurringRule[];
   loans?: LoanRecord[];
+  profile?: Profile;
+}
+
+/** Profil du compte : prénom, nom, pays et devise (photo gardée sur le serveur, dossier privé). */
+export interface Profile {
+  firstName?: string;
+  lastName?: string;
+  /** Code ISO à 2 lettres (« CI », « GA »…). */
+  country: string;
+  /** Code ISO de la devise (« XOF », « XAF », « EUR »…). */
+  currency: string;
+  avatarPath?: string;
 }

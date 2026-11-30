@@ -7,7 +7,7 @@ import { Text, View } from 'react-native';
 import { newClientKey } from '@/data/client-key';
 import { useFinance } from '@/data/finance-context';
 import { ConnectionRequiredError } from '@/data/repository';
-import { addDays, formatDateCourt, formatDateFr, formatFcfa, monthPlan, simulatePurchase, type SimulationResult } from '@/domain';
+import { addDays, formatDateCourt, formatDateFr, formatFcfa, formatMoneyLong, monthPlan, simulatePurchase, type SimulationResult } from '@/domain';
 import { CATEGORY_TILES, categoryLabel, walletIcon } from '@/lib/categories';
 
 
@@ -163,7 +163,7 @@ function Verdict({ r }: { r: SimulationResult }) {
   );
   if (sf)
     return (
-      <SummaryCard label="À reporter" amount={`${formatFcfa(sf.caused)} CFA`} tone="ambre" icon="warning-outline">
+      <SummaryCard label="À reporter" amount={`${formatMoneyLong(sf.caused)}`} tone="ambre" icon="warning-outline">
         <View style={{ height: 1, backgroundColor: 'rgba(30,24,59,0.15)' }} />
         <Text style={{ fontSize: 17, color: C.texte }}>
           {sf.item.source === 'achat'

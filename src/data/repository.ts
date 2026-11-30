@@ -1,4 +1,4 @@
-import type { AmortizationMethod, CategoryCap, Certainty, LenderType, CivilDate, CycleSettings, OccurrenceOverride, DebtDirection, Francs, PlannedItem, Snapshot, WalletKind } from '@/domain';
+import type { AmortizationMethod, CategoryCap, Certainty, LenderType, CivilDate, CycleSettings, OccurrenceOverride, DebtDirection, Francs, PlannedItem, Profile, Snapshot, WalletKind } from '@/domain';
 
 export interface NewWallet {
   name: string;
@@ -126,6 +126,12 @@ export interface FinanceRepository {
   splitRecurring(ruleId: string, fromOriginal: CivilDate, p: { amount: Francs; day: number; label: string; walletId: string }): Promise<void>;
   /** Arrête la dépense mensuelle après une date (dernière occurrence incluse). */
   stopRecurring(ruleId: string, end: CivilDate): Promise<void>;
+  /** Prénom, nom, pays, devise. */
+  saveProfile(p: Partial<Profile>): Promise<void>;
+  /** Photo de profil choisie dans la galerie (fichier local) ; renvoie le chemin enregistré. */
+  setAvatar(localUri: string, mimeType: string): Promise<string>;
+  /** Adresse temporaire pour afficher la photo (null si aucune). */
+  avatarUrl(path: string): Promise<string | null>;
   /** Modifier une dépense (ou un revenu) mensuel en entier : nom, montant, jour, compte, catégorie. */
   updateRecurring(ruleId: string, p: { label: string; amount: Francs; day: number; walletId: string; category?: string }): Promise<void>;
   /** Supprimer une dépense mensuelle (les paiements déjà faits restent dans l'historique). */

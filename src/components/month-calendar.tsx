@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 
-import { addDays, formatDateFr, formatFcfa, type CivilDate, type DayEntry, type MonthPlan } from '@/domain';
+import { addDays, formatDateFr, formatFcfa, formatMoneyLong, type CivilDate, type DayEntry, type MonthPlan } from '@/domain';
 import { categoryLabel, itemIcon } from '@/lib/categories';
 
 import { C } from './ui';
@@ -208,7 +208,7 @@ export function PlanCard({ plan }: { plan: MonthPlan }) {
       {a.save > 0 ? (
         <View style={{ backgroundColor: 'rgba(255,255,255,0.7)', borderRadius: 14, padding: 12, gap: 2 }}>
           <Text style={{ fontSize: 15, color: C.secondaire }}>À mettre de côté ce mois-ci</Text>
-          <Text style={{ fontSize: 26, fontWeight: '800', color: C.texte }}>{formatFcfa(a.save)} CFA</Text>
+          <Text style={{ fontSize: 26, fontWeight: '800', color: C.texte }}>{formatMoneyLong(a.save)}</Text>
           <Text style={{ fontSize: 15, color: C.texte }}>le {formatDateFr(a.saveOn)}</Text>
         </View>
       ) : null}

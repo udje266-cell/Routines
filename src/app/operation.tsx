@@ -7,7 +7,7 @@ import { AmountField, DateField, TileChoice } from '@/components/inputs';
 import { Button, C, Card, Field, Label, Screen, Status } from '@/components/ui';
 import { useFinance } from '@/data/finance-context';
 import { useWrite } from '@/data/use-write';
-import { formatDateFr, formatFcfa, type Operation } from '@/domain';
+import { formatDateFr, formatFcfa, formatMoneyLong, type Operation } from '@/domain';
 import { CATEGORY_TILES, categoryLabel, walletIcon } from '@/lib/categories';
 import { confirmAction } from '@/lib/confirm';
 
@@ -78,7 +78,7 @@ function OperationForm({ id }: { id: string }) {
       {linked ? (
         <Card tone="attention">
           <Status tone="attention">{linked.why}</Status>
-          <Text style={{ fontSize: 22, fontWeight: '800', color: C.texte }}>{formatFcfa(op.amount)} CFA · {op.label}</Text>
+          <Text style={{ fontSize: 22, fontWeight: '800', color: C.texte }}>{formatMoneyLong(op.amount)} · {op.label}</Text>
         </Card>
       ) : (
         <>

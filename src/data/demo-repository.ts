@@ -1,6 +1,6 @@
 import {
   addDays, checkPayment, progressOf, statusAfterPayments,
-  type CategoryCap, type CivilDate, type CycleSettings, type IntentRecord, type LoanRecord, type OccurrenceOverride, type RecurringRule, type Debt, type Operation, type PlannedItem, type SavingsGoal, type Wallet,
+  type CategoryCap, type CivilDate, type CycleSettings, type IntentRecord, type LoanRecord, type OccurrenceOverride, type RecurringRule, type Debt, type Operation, type PlannedItem, type SavingsGoal, type Wallet, type Profile,
 } from '@/domain';
 
 import {
@@ -141,6 +141,7 @@ export class DemoRepository implements FinanceRepository {
   async loadSnapshot(today: CivilDate) {
     return {
       today,
+      profile: { ...this.profile },
       wallets: this.wallets.map((w) => ({ ...w })),
       planned: this.planned.map((p) => ({ ...p })),
       operations: this.ops.map((o) => ({ ...o })),
@@ -369,6 +370,21 @@ export class DemoRepository implements FinanceRepository {
 
   async deleteRecurring(ruleId: string) {
     this.rules = this.rules.filter((y) => y.id !== ruleId);
+  }
+
+  private profile: Profile = { firstName: 'Awa', country: 'CI', currency: 'XOF' };
+
+  async saveProfile(p: Partial<Profile>) {
+    this.profile = { ...this.profile, ...p };
+  }
+
+  async setAvatar(localUri: string) {
+    this.profile.avatarPath = localUri;
+    return localUri;
+  }
+
+  async avatarUrl(path: string) {
+    return path;
   }
 
   async stopRecurring(ruleId: string, end: CivilDate) {
