@@ -61,18 +61,25 @@ export default function Epargne() {
           <Ionicons name="bulb-outline" size={22} color={C.violet} />
           <Text style={{ fontSize: 17, fontWeight: '700', color: C.texte, flex: 1 }}>Combien mettre de côté ?</Text>
         </View>
-        {endOfMonth ? (
-          <Label>
-            Il vous reste aujourd’hui <Text style={{ fontWeight: '800' }}>{formatFcfa(Math.max(0, outlook.endBalance))}</Text>
-            {outlook.earlyNext.total > 0 ? `, dont ${formatFcfa(outlook.earlyNext.total)} à garder pour le début du mois prochain` : ''}.
-            Vous pouvez donc mettre de côté <Text style={{ fontWeight: '800' }}>{formatFcfa(thisMonth)}</Text> maintenant.
-          </Label>
-        ) : (
-          <Label>
-            D’après vos prévisions, à la fin du mois il vous restera environ <Text style={{ fontWeight: '800' }}>{formatFcfa(Math.max(0, outlook.endBalance - outlook.earlyNext.total - plan.living))}</Text>
-            {' '}(factures, dettes, début du mois prochain et vie courante déduits). Épargne faisable ce mois-ci : <Text style={{ fontWeight: '800' }}>{formatFcfa(thisMonth)}</Text>.
-          </Label>
-        )}
+        {(() => {
+          // Ce qui reste vraiment, une fois gardé l'argent du début du mois prochain (et la vie courante d'ici la fin du mois).
+          const have = Math.max(0, outlook.endBalance);
+          const keep = outlook.earlyNext.total;
+          const free = have - keep - (endOfMonth ? 0 : plan.living);
+          const intro = endOfMonth ? `Il vous reste aujourd’hui ${formatFcfa(have)}.` : `D’après vos prévisions, vous aurez ${formatFcfa(have)} à la fin du mois.`;
+          const keepTxt = keep > 0 ? ` Il faut en garder ${formatFcfa(keep)} pour le début du mois prochain (${outlook.earlyNext.items.slice(0, 2).map((x) => x.label).join(', ')}).` : '';
+          const livingTxt = !endOfMonth && plan.living > 0 ? ` Votre vie courante d’ici là est estimée à ${formatFcfa(plan.living)}.` : '';
+          return free <= 0 ? (
+            <Status tone="risque">
+              {intro}{keepTxt}{livingTxt} Il vous manquera {formatFcfa(-free)} : pas d’épargne possible ce mois-ci. Reportez vos versements et gardez cet argent.
+            </Status>
+          ) : (
+            <Label>
+              {intro}{keepTxt}{livingTxt} Il vous restera donc {formatFcfa(free)} de libre : vous pouvez mettre de côté{' '}
+              <Text style={{ fontWeight: '800' }}>{formatFcfa(Math.min(thisMonth, free))}</Text>{endOfMonth ? ' maintenant' : ' ce mois-ci'}.
+            </Label>
+          );
+        })()}
         {plan.budget.goals.possible < plan.budget.goals.planned ? (
           <Status tone="attention">
             {plan.budget.goals.possible === 0
