@@ -200,3 +200,20 @@ create unique index if not exists debts_client_key on public.debts (user_id, cli
 create unique index if not exists goals_client_key on public.goals (user_id, client_key);
 create unique index if not exists recurring_rules_client_key on public.recurring_rules (user_id, client_key);
 create unique index if not exists loans_client_key on public.loans (user_id, client_key);
+
+-- 10. Versement d'épargne : jamais plus que l'argent disponible sur le compte choisi.
+create function public.check_goal_deposit() returns trigger
+language plpgsql set search_path = ''
+as $$
+declare v_pocket uuid; v_bal bigint;
+begin
+  select pocket_wallet_id into v_pocket from public.goals where id = new.goal_id;
+  if new.to_wallet_id is distinct from v_pocket then return new; end if;
+  select balance into v_bal from public.wallet_balances where wallet_id = new.wallet_id;
+  if coalesce(v_bal, 0) < new.amount then
+    raise exception 'pas assez d''argent sur ce compte (% F disponibles)', coalesce(v_bal, 0) using errcode = '22023';
+  end if;
+  return new;
+end $$;
+create trigger operations_goal_deposit before insert on public.operations
+  for each row when (new.goal_id is not null) execute function public.check_goal_deposit();

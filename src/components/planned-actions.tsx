@@ -55,7 +55,7 @@ export function PlannedActions({ item }: { item: PlannedItem }) {
       ) : (
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           <View style={{ flex: 1, minWidth: 110 }}>
-            <Button label={income ? 'Reçu' : 'Payé'} hint={`${item.label}, ${formatFcfa(item.amount)}`} disabled={w.busy} onPress={() => confirm(item.amount)} />
+            <Button label={income ? 'Marquer reçu' : 'Marquer payé'} hint={`${item.label}, ${formatFcfa(item.amount)}`} disabled={w.busy} onPress={() => confirm(item.amount)} />
           </View>
           <View style={{ flex: 1, minWidth: 110 }}><Button variant="secondaire" label="Autre montant" onPress={() => setMode('montant')} /></View>
           <View style={{ flex: 1, minWidth: 110 }}><Button variant="secondaire" label="Replanifier" onPress={() => setMode('date')} /></View>

@@ -154,7 +154,7 @@ function OccurrenceRow({ rule, occ, payable }: { rule: RecurringRule; occ: Recur
       ) : !occ.settled ? (
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {payable ? <View style={{ flex: 1 }}>
-            <Button label={rule.kind === 'rentree' ? 'Reçu' : 'Payé'} hint={`${rule.label} du ${formatDateFr(occ.date)}, ${formatFcfa(occ.amount)}`}
+            <Button label={rule.kind === 'rentree' ? 'Marquer reçu' : 'Marquer payé'} hint={`${rule.label} du ${formatDateFr(occ.date)}, ${formatFcfa(occ.amount)}`}
               disabled={pay.busy}
               onPress={() => pay.run((r, clientKey) => r.settleOccurrence({
                 clientKey, ruleId: rule.id, original: occ.original, amount: occ.amount, walletId: rule.walletId, date: occ.date < today ? occ.date : today,

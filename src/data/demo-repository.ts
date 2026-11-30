@@ -95,7 +95,7 @@ export class DemoRepository implements FinanceRepository {
     }];
     this.debts = [
       { id: 'demo-dette', direction: 'je_dois', person: 'Koffi', initial: 20_000, dueDate: addDays(today, 10), walletId: 'demo-wave', status: 'ouverte', payments: [] },
-      { id: 'demo-creance', direction: 'on_me_doit', person: 'Awa', initial: 15_000, status: 'ouverte', certainty: 'incertaine', payments: [] },
+      { id: 'demo-creance', direction: 'on_me_doit', person: 'Mariam', initial: 15_000, status: 'ouverte', certainty: 'incertaine', payments: [] },
     ];
     this.goals = [{
       id: 'demo-fonds', name: 'Fonds d’urgence', target: 255_000, date: addDays(today, 365), pocketWalletId: 'demo-ep',
@@ -268,6 +268,8 @@ export class DemoRepository implements FinanceRepository {
     if (!m.withdraw && g.status !== 'actif') throw new RefusedError('Cet objectif n’est plus actif.');
     this.everyday(m.walletId);
     if (m.withdraw && m.amount > progressOf(g)) throw new RefusedError(`Retrait supérieur à l’épargne (${progressOf(g)} F)`);
+    const src = this.wallets.find((w) => w.id === m.walletId);
+    if (!m.withdraw && src && src.balance < m.amount) throw new RefusedError(`Pas assez d’argent sur ce compte (${src.balance} F disponibles).`);
     this.apply({
       id: `op-${m.clientKey}`, kind: 'transfert', amount: m.amount, date: m.date, goalId: g.id,
       walletId: m.withdraw ? g.pocketWalletId : m.walletId, toWalletId: m.withdraw ? m.walletId : g.pocketWalletId,
