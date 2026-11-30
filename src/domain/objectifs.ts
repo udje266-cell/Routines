@@ -70,7 +70,15 @@ export function goalSchedule(g: SavingsGoal, today: CivilDate, capacity?: Francs
   const remaining = goalRemaining(g);
   if (remaining === 0 || g.status !== 'actif') return { installments: [], perInstallment: 0, suggestedDate: null };
 
-  const all = monthlyDatesBetween(today, g.date, g.plannedDay);
+  // Versement du mois déjà fait : la prochaine date est celle du mois suivant (jamais demandé deux fois).
+  const first = nextMonthly(today, g.plannedDay);
+  // (seulement si ce qui est versé ce mois-ci couvre la part du mois ; sinon le reste est réparti dès aujourd'hui)
+  const paidMonth = (g.movements ?? []).filter((m) => m.date.slice(0, 7) === first.slice(0, 7) && m.date <= first)
+    .reduce((t, m) => t + m.amount, 0);
+  const fromToday = monthlyDatesBetween(today, g.date, g.plannedDay).length;
+  const share = fromToday ? Math.ceil((remaining + paidMonth) / fromToday) : remaining + paidMonth;
+  const from = paidMonth > 0 && paidMonth >= share ? addDays(first, 1) : today;
+  const all = monthlyDatesBetween(from, g.date, g.plannedDay);
   const per = all.length ? Math.ceil(remaining / all.length) : remaining;
   // L'arrondi au franc supérieur peut atteindre le but avant la dernière date : on s'arrête là (jamais de versement nul ou négatif).
   const dates = all.slice(0, Math.ceil(remaining / Math.max(1, per)));
@@ -80,7 +88,7 @@ export function goalSchedule(g: SavingsGoal, today: CivilDate, capacity?: Francs
     const monthly = tooHigh ? capacity! : per;
     const n = Math.ceil(remaining / Math.max(1, monthly));
     const plan: Installment[] = [];
-    let d = nextMonthly(today, g.plannedDay);
+    let d = nextMonthly(from, g.plannedDay);
     for (let i = 0; i < n; i++) {
       plan.push({ date: d, amount: i === n - 1 ? remaining - monthly * (n - 1) : monthly });
       d = nextMonthly(addDays(d, 1), g.plannedDay);
