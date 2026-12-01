@@ -36,6 +36,7 @@ export default function Aujourdhui() {
     bills: forecast(snapshot).events.filter((e) => e.item.kind !== 'rentree').slice(0, 3),
     tip: advise(snapshot)[0] ?? null,
     projects: projectPlans(snapshot),
+    coming: forecast(snapshot).events.filter((e) => e.item.kind !== 'rentree' && !e.item.id.startsWith('reserve-')),
   } : null), [snapshot]);
   const hour = useHour();
   const insets = useSafeAreaInsets();
@@ -57,11 +58,14 @@ export default function Aujourdhui() {
   // Le même calcul que le plan du mois : un seul chiffre partout.
   const b = plan.budget;
   const [now, then] = b.segments;
-  // Calendrier : ce mois-ci et les deux suivants, pour planifier jusqu'à 3 mois.
+  // Dépenses à venir d'ici la fin du budget : déjà retirées du chiffre du jour (montrées pour qu'on le voie).
+  const coming = heavy!.coming.filter((e) => e.date <= b.end);
+  const comingTotal = coming.reduce((s, e) => s + e.item.amount, 0);
+  // Calendrier : les deux mois passés, ce mois-ci et les deux suivants, pour planifier jusqu'à 3 mois.
   const firstOfMonth = (k: number) => {
     const [y, m] = today.split('-').map(Number);
     const t = (m - 1) + k;
-    return `${y + Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}-01`;
+    return `${y + Math.floor(t / 12)}-${String((((t % 12) + 12) % 12) + 1).padStart(2, '0')}-01`;
   };
   const viewPlan = offset === 0 ? plan : monthPlan(snapshot, firstOfMonth(offset));
   const goMonth = (k: number) => setPicked({ day: k === 0 ? today : firstOfMonth(k), on: today, offset: k });
@@ -110,6 +114,7 @@ export default function Aujourdhui() {
             {now && then ? `Chaque jour jusqu’au ${formatDateCourt(now.until)}, puis ${F(then.perDay)} par jour.` : 'Chaque jour jusqu’à la fin du mois.'}
           </Text>
           <Text style={{ fontSize: 15, color: C.secondaire }}>
+            {comingTotal > 0 ? `Dépenses à venir déjà retirées : ${F(comingTotal)} (${coming.slice(0, 3).map((e) => `${e.item.label} ${formatDateCourt(e.date)}`).join(', ')}${coming.length > 3 ? '…' : ''}). ` : ''}
             Déjà gardé pour vos factures{plan.debtTotal > 0 ? ', vos dettes' : ''}{b.reserves.nextMonth > 0 ? ' et le début du mois prochain' : ''}. Vous avez {F(total)} en tout.
           </Text>
           {b.save > 0 ? (
@@ -174,8 +179,8 @@ export default function Aujourdhui() {
 
       {/* Calendrier du mois, comme Flo : toucher un jour pour voir ou planifier une entrée ou une sortie. */}
       <MonthCalendar plan={viewPlan} today={today} selected={selected} onSelect={setSelected}
-        onPrev={offset > 0 ? () => goMonth(offset - 1) : undefined} onNext={offset < 2 ? () => goMonth(offset + 1) : undefined} />
-      <CycleRing day={day} length={length} size={110} />
+        onPrev={offset > -2 ? () => goMonth(offset - 1) : undefined} onNext={offset < 2 ? () => goMonth(offset + 1) : undefined} />
+      {offset === 0 ? <CycleRing day={day} length={length} size={110} /> : null}
 
       <DayPanel day={selected} today={today} entries={viewPlan.days[selected] ?? []} />
       <PlanCard plan={plan} />
