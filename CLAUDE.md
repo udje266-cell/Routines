@@ -58,7 +58,7 @@ Ajouts demandés par l'utilisatrice ou l'utilisateur (hors cahier) : épargne re
 - Ne jamais lancer `npm run test:integration` contre le projet en ligne (création de comptes et envois d'e-mails).
 
 ## Identité visuelle et ergonomie
-- Style des maquettes validées (`C` dans `src/components/ui.tsx`) : fond lavande très clair, grands titres dans l'écran (onglets sans en-tête), cartes teintées (`SummaryCard` lavande pour les montants, menthe pour le positif, ambre/rouge pour les alertes), actions en violet `#5B3FA0`, texte marine `#1E183B` (logo), menthe `#8EE3C8`/`#3FD3A0` pour la progression. Statuts toujours avec icône et libellé.
+- Identité « wax d'Abidjan » (`C`, `FONT`, `Gradient`, `Wax` dans `src/components/ui.tsx`) : fond sable `#F8F3EA`, encre `#1A1530`, actions terracotta `#C8441C` (clé `violet` conservée), cartes principales en dégradé safran → corail avec motif wax en filigrane, vert `#2FB37A` pour le positif, titres et montants en Bricolage Grotesque, boutons en pilule, barre d'onglets flottante encre avec pastille safran. Statuts toujours avec icône et libellé.
 - Dates affichées en JJ-MM-AAAA (`formatDateFr`), JJ-MM dans les listes (`formatDateCourt`).
 - Saisies uniformes (`src/components/inputs.tsx`) : montants au clavier numérique seul (`AmountField`), dates au calendrier (`DateField`), jour du mois en grille (`DayOfMonthField`), choix en ligne « icône · libellé … valeur › » ouvrant une liste (`TileChoice` avec `rowIcon`). Jamais de saisie « AAAA-MM-JJ ».
 - Langage de tous les jours, sans jargon (compte, facture du mois, argent attendu, limite de dépenses). Textes longs sur une ligne (`numberOfLines={1}` + `adjustsFontSizeToFit`).

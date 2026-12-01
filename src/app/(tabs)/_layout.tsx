@@ -11,8 +11,8 @@ type IconName = keyof typeof Ionicons.glyphMap;
 const icon = (name: IconName, active: IconName) =>
   function TabIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
     return (
-      <View style={{ paddingHorizontal: 16, paddingVertical: 4, borderRadius: 14, backgroundColor: focused ? C.violetClair : 'transparent' }}>
-        <Ionicons name={focused ? active : name} size={24} color={color as string} />
+      <View style={{ width: 52, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: focused ? C.safran : 'transparent' }}>
+        <Ionicons name={focused ? active : name} size={22} color={focused ? C.marine : (color as string)} />
       </View>
     );
   };
@@ -34,10 +34,12 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         // Hauteur explicite : icône sur pastille + libellé toujours visibles, au-dessus de la barre de gestes du téléphone.
-        tabBarStyle: { backgroundColor: '#fff', borderTopColor: C.bord, height: 84 + insets.bottom, paddingTop: 8, paddingBottom: insets.bottom + 10 },
-        tabBarActiveTintColor: C.violet,
-        tabBarInactiveTintColor: C.texte,
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600', marginTop: 4 },
+        // Barre flottante encre, onglet actif sur une pastille safran.
+        tabBarStyle: { position: 'absolute', left: 14, right: 14, bottom: Math.max(insets.bottom, 10) + 4, marginHorizontal: 14, height: 76, paddingTop: 8, paddingBottom: 10,
+          backgroundColor: C.marine, borderRadius: 30, borderTopWidth: 0, elevation: 10, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 14, shadowOffset: { width: 0, height: 6 } },
+        tabBarActiveTintColor: C.safran,
+        tabBarInactiveTintColor: 'rgba(255,255,255,0.7)',
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '700', marginTop: 2 },
         tabBarItemStyle: { paddingHorizontal: 0 },
         tabBarLabelPosition: 'below-icon',
         tabBarIconStyle: { width: 64, height: 32 },

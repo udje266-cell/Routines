@@ -257,7 +257,7 @@ export default function Aujourdhui() {
       ))}
     </Screen>
     <Pressable onPress={() => router.push('/ajouter')} accessibilityRole="button" accessibilityLabel="Noter une dépense ou de l’argent reçu"
-      style={({ pressed }) => ({ position: 'absolute', right: 20, bottom: 20 + Math.min(insets.bottom, 24), width: 62, height: 62, borderRadius: 31, backgroundColor: pressed ? C.violetPresse : C.violet,
+      style={({ pressed }) => ({ position: 'absolute', right: 20, bottom: 104 + Math.max(insets.bottom, 10), width: 62, height: 62, borderRadius: 31, backgroundColor: pressed ? C.violetPresse : C.violet,
         alignItems: 'center', justifyContent: 'center', elevation: 6, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } })}>
       <Ionicons name="add" size={34} color="#fff" />
     </Pressable>

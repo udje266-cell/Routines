@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { useFinance } from '@/data/finance-context';
 
@@ -11,28 +12,63 @@ import { useFinance } from '@/data/finance-context';
  * actions en violet, texte marine (couleur du logo). Rouge et ambre réservés aux alertes, toujours avec icône et libellé.
  */
 export const C = {
-  violet: '#5B3FA0',
-  violetPresse: '#4A3285',
-  violetClair: '#ECE6FA',
-  marine: '#1E183B',
-  marineDoux: '#2E2757',
-  lavande: '#D9D1FB',
-  lavandeClair: '#F1EDFD',
-  menthe: '#8EE3C8',
-  mentheVif: '#3FD3A0',
-  mentheClair: '#D9F6EC',
-  /** Menthe foncée pour du texte sur fond clair (contraste ≥ 4,5:1). */
-  mentheTexte: '#12704F',
-  texte: '#1E183B',
-  secondaire: '#5B5675',
-  fond: '#F8F6FD',
-  carte: '#FFFFFF',
-  bord: '#E4DEF6',
+  // Action principale : terracotta (« violet » garde son nom pour ne pas toucher tous les écrans)
+  violet: '#C8441C',
+  violetPresse: '#A23614',
+  violetClair: '#FBE6DC',
+  marine: '#1A1530',
+  marineDoux: '#2D2648',
+  lavande: '#F6C453',
+  lavandeClair: '#F4ECDF',
+  menthe: '#7FDDB0',
+  mentheVif: '#2FB37A',
+  mentheClair: '#DDF3E7',
+  /** Vert foncé pour du texte sur fond clair (contraste ≥ 4,5:1). */
+  mentheTexte: '#11683F',
+  texte: '#1A1530',
+  secondaire: '#6A6275',
+  fond: '#F8F3EA',
+  carte: '#FFFDF9',
+  bord: '#EDE3D2',
   risque: '#B42318',
   risqueClair: '#FDECEA',
   attention: '#8A5A00',
   attentionClair: '#FDF0D5',
+  safran: '#F6C453',
+  corail: '#F2895A',
 };
+
+/** Police d'affichage (titres et montants) : Bricolage Grotesque, chargée au démarrage. */
+export const FONT = { display: 'BricolageGrotesque_800ExtraBold', bold: 'BricolageGrotesque_700Bold', medium: 'BricolageGrotesque_600SemiBold' };
+
+/** Ombre douce commune aux cartes. */
+const shadow = { elevation: 2, shadowColor: '#3B2A10', shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } };
+
+/** Motif « wax » : cercles concentriques et losanges, en filigrane derrière les cartes principales. */
+export function Wax({ color = '#1A1530', opacity = 0.09 }: { color?: string; opacity?: number }) {
+  return (
+    <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" viewBox="0 0 320 160" preserveAspectRatio="xMaxYMid slice" pointerEvents="none">
+      <G opacity={opacity} fill="none" stroke={color} strokeWidth={6}>
+        <Circle cx={290} cy={30} r={22} /><Circle cx={290} cy={30} r={46} /><Circle cx={290} cy={30} r={70} />
+        <Path d="M180 150 l18 -18 l18 18 l-18 18 z M216 150 l18 -18 l18 18 l-18 18 z M252 150 l18 -18 l18 18 l-18 18 z" />
+      </G>
+    </Svg>
+  );
+}
+
+/** Fond en dégradé (safran → corail par défaut). */
+export function Gradient({ from = C.safran, to = C.corail, id = 'g' }: { from?: string; to?: string; id?: string }) {
+  return (
+    <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" pointerEvents="none">
+      <Defs>
+        <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor={from} /><Stop offset="1" stopColor={to} />
+        </LinearGradient>
+      </Defs>
+      <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
+    </Svg>
+  );
+}
 
 type Icon = keyof typeof Ionicons.glyphMap;
 
@@ -81,14 +117,16 @@ export function BigAmount({ children, color, compact }: { children: ReactNode; c
 export function SummaryCard({ label, amount, tone = 'lavande', icon, children, help }: {
   label: string; amount: string; tone?: 'lavande' | 'menthe' | 'ambre' | 'rouge'; icon?: Icon; children?: ReactNode; help?: ReactNode;
 }) {
-  const bg = { lavande: C.violetClair, menthe: C.mentheClair, ambre: C.attentionClair, rouge: C.risqueClair }[tone];
+  const grad = { lavande: [C.safran, C.corail], menthe: ['#BDEFD5', '#7FDDB0'], ambre: ['#FFF1CF', '#F9D98A'], rouge: ['#FDECEA', '#F8C6BF'] }[tone];
   const fg = tone === 'rouge' ? C.risque : C.texte;
   return (
-    <View style={[s.summary, { backgroundColor: bg }]} accessible accessibilityLabel={`${label} : ${amount}`}>
+    <View style={[s.summary, shadow]} accessible accessibilityLabel={`${label} : ${amount}`}>
+      <Gradient from={grad[0]} to={grad[1]} id={`sc-${tone}`} />
+      <Wax />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         {icon ? (
-          <View style={[s.iconBox, { backgroundColor: 'rgba(255,255,255,0.6)' }]}>
-            <Ionicons name={icon} size={26} color={tone === 'rouge' ? C.risque : tone === 'ambre' ? C.attention : C.violet} />
+          <View style={[s.iconBox, { backgroundColor: 'rgba(255,255,255,0.55)', borderRadius: 24 }]}>
+            <Ionicons name={icon} size={26} color={tone === 'rouge' ? C.risque : tone === 'ambre' ? C.attention : C.texte} />
           </View>
         ) : null}
         <View style={{ flex: 1 }}>
@@ -110,12 +148,12 @@ export function Hero({ label, value, children, help }: { label: string; value: s
 }
 
 export function HeroText({ children, strong }: { children: ReactNode; strong?: boolean }) {
-  return <Text style={{ color: strong ? C.violet : C.secondaire, fontSize: 15, fontWeight: strong ? '700' : '400' }}>{children}</Text>;
+  return <Text style={{ color: strong ? C.texte : C.texte, fontSize: 15, fontWeight: strong ? '700' : '400' }}>{children}</Text>;
 }
 
 export function Card({ children, tone }: { children: ReactNode; tone?: 'ok' | 'risque' | 'attention' }) {
   const bg = tone === 'risque' ? C.risqueClair : tone === 'attention' ? C.attentionClair : tone === 'ok' ? C.mentheClair : C.carte;
-  return <View style={[s.card, { backgroundColor: bg, borderColor: tone ? 'transparent' : C.bord }]}>{children}</View>;
+  return <View style={[s.card, shadow, { backgroundColor: bg }]}>{children}</View>;
 }
 
 /** Statut lisible par icône ET libellé (pas seulement par la couleur). */
@@ -151,9 +189,9 @@ export function Row({ icon, title, sub, value, valueColor, onPress, tone }: {
   icon?: Icon; title: string; sub?: string; value?: string; valueColor?: string; onPress?: () => void; tone?: 'menthe' | 'lavande';
 }) {
   const body = (
-    <View style={[s.row, tone === 'menthe' && { backgroundColor: C.mentheClair, borderColor: 'transparent' }]}>
+    <View style={[s.row, shadow, tone === 'menthe' && { backgroundColor: C.mentheClair }]}>
       {icon ? (
-        <View style={[s.iconBox, { backgroundColor: tone === 'menthe' ? 'rgba(255,255,255,0.6)' : C.lavandeClair }]}>
+        <View style={[s.iconBox, { backgroundColor: tone === 'menthe' ? 'rgba(255,255,255,0.6)' : C.violetClair }]}>
           <Ionicons name={icon} size={22} color={C.violet} />
         </View>
       ) : null}
@@ -177,7 +215,7 @@ export function Row({ icon, title, sub, value, valueColor, onPress, tone }: {
 /** Pastille (« À revoir le 13 nov. », « 10 000 F CFA »). */
 export function Pill({ children, tone = 'menthe' }: { children: ReactNode; tone?: 'menthe' | 'lavande' }) {
   return (
-    <View style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, backgroundColor: tone === 'menthe' ? C.mentheClair : C.violetClair }}>
+    <View style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: tone === 'menthe' ? C.mentheClair : C.violetClair }}>
       <Text style={{ color: C.texte, fontWeight: '700', fontSize: 15 }}>{children}</Text>
     </View>
   );
@@ -210,7 +248,7 @@ export function Choice<T extends string>({ label, options, value, onChange }: {
           return (
             <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ checked: on }}
               accessibilityLabel={o.label}
-              style={[segmented ? s.segItem : s.chip, on && { backgroundColor: C.violet, borderColor: C.violet }]}>
+              style={[segmented ? s.segItem : s.chip, on && { backgroundColor: C.marine, borderColor: C.marine }]}>
               <Text style={{ color: on ? '#fff' : C.texte, fontSize: 15, fontWeight: on ? '700' : '500', textAlign: 'center' }} numberOfLines={2}>{o.label}</Text>
             </Pressable>
           );
@@ -233,29 +271,29 @@ export function ConnectionBanner() {
 }
 
 const s = StyleSheet.create({
-  screen: { padding: 20, gap: 14, paddingBottom: 40 },
-  bigTitle: { fontSize: 34, fontWeight: '800', color: C.texte, letterSpacing: -0.5 },
-  subtitle: { fontSize: 20, color: C.secondaire, fontWeight: '500' },
-  title: { fontSize: 24, fontWeight: '800', color: C.texte },
-  label: { fontSize: 16, color: C.texte, lineHeight: 22 },
-  big: { fontSize: 34, fontWeight: '800', color: C.texte, letterSpacing: -0.5 },
-  summary: { borderRadius: 20, padding: 20, gap: 10 },
-  summaryLabel: { fontSize: 17, fontWeight: '600' },
-  iconBox: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  card: { borderRadius: 18, padding: 16, gap: 10, borderWidth: 1, borderColor: C.bord, backgroundColor: C.carte },
+  screen: { padding: 20, gap: 16, paddingBottom: 120 },
+  bigTitle: { fontSize: 36, fontFamily: FONT.display, color: C.texte, letterSpacing: -0.8 },
+  subtitle: { fontSize: 17, color: C.secondaire, fontWeight: '600', letterSpacing: 0.3 },
+  title: { fontSize: 24, fontFamily: FONT.display, color: C.texte, letterSpacing: -0.4 },
+  label: { fontSize: 16, color: C.texte, lineHeight: 23 },
+  big: { fontSize: 40, fontFamily: FONT.display, color: C.texte, letterSpacing: -1 },
+  summary: { borderRadius: 28, padding: 22, gap: 10, overflow: 'hidden' },
+  summaryLabel: { fontSize: 16, fontFamily: FONT.bold, letterSpacing: 0.2 },
+  iconBox: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  card: { borderRadius: 24, padding: 18, gap: 12, backgroundColor: C.carte },
   status: { fontSize: 16, fontWeight: '600', lineHeight: 22 },
-  btn: { minHeight: 52, borderRadius: 14, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
-  btnP: { backgroundColor: C.violet },
-  btnS: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: C.violet },
-  btnText: { fontSize: 17, fontWeight: '700', flexShrink: 1, textAlign: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: C.bord, backgroundColor: C.carte },
+  btn: { minHeight: 54, borderRadius: 27, paddingHorizontal: 22, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
+  btnP: { backgroundColor: C.violet, ...shadow },
+  btnS: { backgroundColor: C.carte, borderWidth: 1.5, borderColor: C.violet },
+  btnText: { fontSize: 17, fontFamily: FONT.bold, flexShrink: 1, textAlign: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 20, backgroundColor: C.carte },
   rowTitle: { fontSize: 17, fontWeight: '700', color: C.texte },
-  rowSub: { fontSize: 15, color: C.secondaire, marginTop: 2 },
-  rowValue: { fontSize: 17, fontWeight: '700', color: C.texte },
-  fieldLabel: { fontSize: 16, color: C.texte, fontWeight: '700' },
-  inputBox: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54, borderWidth: 1, borderColor: C.bord, borderRadius: 14, paddingHorizontal: 14, backgroundColor: '#fff' },
+  rowSub: { fontSize: 14, color: C.secondaire, marginTop: 2 },
+  rowValue: { fontSize: 17, fontFamily: FONT.bold, color: C.texte },
+  fieldLabel: { fontSize: 15, color: C.texte, fontWeight: '700' },
+  inputBox: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, borderWidth: 1.5, borderColor: C.bord, borderRadius: 18, paddingHorizontal: 16, backgroundColor: C.carte },
   input: { flexGrow: 1, flexBasis: 0, width: 0, minWidth: 0, fontSize: 17, color: C.texte, paddingVertical: 10 },
-  segment: { flexDirection: 'row', padding: 4, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: C.bord, gap: 4 },
-  segItem: { flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, borderWidth: 1, borderColor: 'transparent' },
-  chip: { minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 22, borderWidth: 1, borderColor: C.bord, backgroundColor: '#fff' },
+  segment: { flexDirection: 'row', padding: 4, borderRadius: 22, backgroundColor: C.lavandeClair, gap: 4 },
+  segItem: { flex: 1, minHeight: 44, borderRadius: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, borderWidth: 1, borderColor: 'transparent' },
+  chip: { minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 22, borderWidth: 1.5, borderColor: C.bord, backgroundColor: C.carte },
 });

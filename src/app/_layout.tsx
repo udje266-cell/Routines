@@ -1,9 +1,10 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
+import { BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold, useFonts } from '@expo-google-fonts/bricolage-grotesque';
 import { useEffect } from 'react';
 
-import { C } from '@/components/ui';
+import { C, FONT } from '@/components/ui';
 import { LockGate } from '@/components/lock-gate';
 import { Toast } from '@/components/toast';
 import { FinanceProvider } from '@/data/finance-context';
@@ -11,16 +12,19 @@ import { FinanceProvider } from '@/data/finance-context';
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  const [fontsReady, fontError] = useFonts({ BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold });
+  const ready = fontsReady || !!fontError;
   useEffect(() => {
-    SplashScreen.hideAsync();
-  }, []);
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
+  if (!ready) return null;
   return (
     <FinanceProvider>
       <StatusBar style="dark" />
       <LockGate>
       <Stack screenOptions={{
         headerStyle: { backgroundColor: C.fond }, headerTintColor: C.texte, headerShadowVisible: false,
-        headerTitleStyle: { color: C.texte, fontWeight: '800', fontSize: 22 },
+        headerTitleStyle: { color: C.texte, fontFamily: FONT.display, fontSize: 22 },
         contentStyle: { backgroundColor: C.fond },
       }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
