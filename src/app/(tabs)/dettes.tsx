@@ -4,13 +4,13 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { Button, C, Card, Choice, Field, Label, Row, Screen, Status, SummaryCard } from '@/components/ui';
+import { Button, C, Card, Choice, Field, HeroChip, Label, Row, Screen, Status, SummaryCard } from '@/components/ui';
 import { AmountField, DateField, TileChoice } from '@/components/inputs';
 import { useFinance } from '@/data/finance-context';
 import { useWrite } from '@/data/use-write';
 import { walletIcon } from '@/lib/categories';
 import { confirmAction } from '@/lib/confirm';
-import { addDays, checkPayment, formatDateFr, formatFcfa, formatMoneyLong, monthPlan, paidOf, parseFcfa, remainingOf, type Debt, type DebtDirection } from '@/domain';
+import { addDays, checkPayment, formatDateCourt, formatDateFr, formatFcfa, formatMoneyLong, monthPlan, paidOf, parseFcfa, remainingOf, type Debt, type DebtDirection } from '@/domain';
 
 const STATUT: Record<Debt['status'], { label: string; tone: 'ok' | 'risque' | 'attention' }> = {
   ouverte: { label: 'En cours', tone: 'attention' },
@@ -33,7 +33,15 @@ export default function Dettes() {
     <Screen title="Dettes" help={<Aide k="dettes" size={26} />}>
       <Choice label="" value={tab} onChange={(t) => { setTab(t); setAdding(false); }} options={[{ value: 'je_dois', label: 'Je dois' }, { value: 'on_me_doit', label: 'On me doit' }]} />
       <SummaryCard label={tab === 'je_dois' ? 'Reste à payer' : 'Reste à recevoir'} amount={`${formatMoneyLong(total)}`} tone={tab === 'je_dois' ? 'lavande' : 'menthe'}>
-        {tab === 'on_me_doit' && total ? <Text style={{ fontSize: 14, color: C.secondaire }}>Par prudence, cet argent n’est pas compté dans « Je peux dépenser » tant que vous n’êtes pas sûr de le recevoir.</Text> : null}
+        {open.length ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <HeroChip icon="people-outline" text={`${open.length} personne${open.length > 1 ? 's' : ''}`} />
+            {open.filter((d) => d.dueDate).sort((x, y) => (x.dueDate! < y.dueDate! ? -1 : 1)).slice(0, 1).map((d) => (
+              <HeroChip key={d.id} icon="calendar-outline" text={`Prochaine : ${formatDateCourt(d.dueDate!)}`} />
+            ))}
+          </View>
+        ) : null}
+        {tab === 'on_me_doit' && total ? <Text style={{ fontSize: 14, color: C.texte, opacity: 0.8 }}>Par prudence, cet argent n’est pas compté dans « Je peux dépenser » tant que vous n’êtes pas sûr de le recevoir.</Text> : null}
       </SummaryCard>
       {adding ? <NewDebtForm direction={tab} onDone={() => setAdding(false)} /> : (
         <Button variant="secondaire" icon="add" label={tab === 'je_dois' ? 'J’ai emprunté à quelqu’un' : 'J’ai prêté à quelqu’un'} onPress={() => setAdding(true)} />

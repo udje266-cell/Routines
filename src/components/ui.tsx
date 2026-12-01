@@ -297,3 +297,13 @@ const s = StyleSheet.create({
   segItem: { flex: 1, minHeight: 44, borderRadius: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, borderWidth: 1, borderColor: 'transparent' },
   chip: { minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 22, borderWidth: 1.5, borderColor: C.bord, backgroundColor: C.carte },
 });
+
+/** Pastille translucide posée sur la carte principale. */
+export function HeroChip({ icon, text }: { icon: Icon; text: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.45)' }}>
+      <Ionicons name={icon} size={15} color={C.texte} />
+      <Text style={{ fontSize: 14, fontWeight: '700', color: C.texte }}>{text}</Text>
+    </View>
+  );
+}

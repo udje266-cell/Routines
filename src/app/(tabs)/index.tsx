@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { HeroChip , Button, C, Card, Label, Pill, Row, Screen, Status, SummaryCard } from '@/components/ui';
 import { AppState, Platform, Pressable, Text, View } from 'react-native';
 
 import { Aide, VisiteGuidee } from '@/components/aide';
@@ -9,7 +10,6 @@ import { Avatar } from '@/components/avatar';
 import { OperationLine } from '@/components/operation-line';
 import { DayPanel, MonthCalendar, PlanCard } from '@/components/month-calendar';
 import { CycleRing } from '@/components/ring';
-import { Button, C, Card, Label, Pill, Row, Screen, Status, SummaryCard } from '@/components/ui';
 import { useFinance } from '@/data/finance-context';
 import { useWrite } from '@/data/use-write';
 import { addDays, advise, currentCycle, cycleDay, formatDateCourt, formatDateFr, formatFcfa, formatMoneyLong, forecast, greeting, monthBounds, monthPlan, progressOf, projectAdvice, projectPlans } from '@/domain';
@@ -280,12 +280,3 @@ function useHour(): number {
   return hour;
 }
 
-/** Pastille translucide posée sur la carte principale. */
-function HeroChip({ icon, text }: { icon: React.ComponentProps<typeof Ionicons>['name']; text: string }) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.45)' }}>
-      <Ionicons name={icon} size={15} color={C.texte} />
-      <Text style={{ fontSize: 14, fontWeight: '700', color: C.texte }}>{text}</Text>
-    </View>
-  );
-}

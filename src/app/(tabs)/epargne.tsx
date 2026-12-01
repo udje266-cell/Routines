@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { Button, C, Card, Choice, Field, Label, Pill, Screen, Status } from '@/components/ui';
+import { Button, C, Card, HeroChip, SummaryCard, Choice, Field, Label, Pill, Screen, Status } from '@/components/ui';
 import { AmountField, DateField, DayOfMonthField } from '@/components/inputs';
 import { useFinance } from '@/data/finance-context';
 import { useWrite } from '@/data/use-write';
@@ -43,6 +43,12 @@ export default function Epargne() {
 
   return (
     <Screen title="Épargne" help={<Aide k="epargne" size={26} />}>
+      <SummaryCard label="Mis de côté" amount={formatMoneyLong(saved)} tone="menthe">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <HeroChip icon="flag-outline" text={`${goals.filter((g) => g.status === 'actif').length} objectif${goals.filter((g) => g.status === 'actif').length > 1 ? 's' : ''}`} />
+          {thisMonth > 0 ? <HeroChip icon="calendar-outline" text={`${formatFcfa(thisMonth)} ce mois-ci`} /> : null}
+        </View>
+      </SummaryCard>
       {goals.map((g) => <GoalCard key={g.id} goal={g} capacity={capacity} />)}
 
       {pockets.length === 0 ? (
