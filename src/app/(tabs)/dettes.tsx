@@ -134,7 +134,7 @@ function DebtCard({ debt }: { debt: Debt }) {
         <View style={{ width: 48, height: 48, borderRadius: 14, backgroundColor: C.lavandeClair, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="person-outline" size={26} color={C.texte} />
         </View>
-        <Text style={{ fontSize: 22, fontWeight: '800', color: C.texte, flex: 1 }}>{debt.person}</Text>
+        <Text style={{ fontSize: 22, fontWeight: '800', color: C.texte, flex: 1 }} numberOfLines={1}>{debt.person}</Text>
         <Status tone={st.tone}>{st.label}</Status>
       </View>
       {owe ? (

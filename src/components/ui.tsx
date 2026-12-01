@@ -2,7 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useState } from 'react';
+import Svg, { Circle, G, Path } from 'react-native-svg';
 
 import { useFinance } from '@/data/finance-context';
 
@@ -45,9 +47,10 @@ export const FONT = { display: 'BricolageGrotesque_800ExtraBold', bold: 'Bricola
 const shadow = { elevation: 2, shadowColor: '#3B2A10', shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } };
 
 /** Motif « wax » : cercles concentriques et losanges, en filigrane derrière les cartes principales. */
-export function Wax({ color = '#1A1530', opacity = 0.09 }: { color?: string; opacity?: number }) {
+export function Wax({ color = '#1A1530', opacity = 0.09, width, height }: { color?: string; opacity?: number; width: number; height: number }) {
+  if (!width || !height) return null;
   return (
-    <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" viewBox="0 0 320 160" preserveAspectRatio="xMaxYMid slice" pointerEvents="none">
+    <Svg style={{ position: 'absolute', top: 0, left: 0 }} width={width} height={height} viewBox="0 0 320 160" preserveAspectRatio="xMaxYMid slice" pointerEvents="none">
       <G opacity={opacity} fill="none" stroke={color} strokeWidth={6}>
         <Circle cx={290} cy={30} r={22} /><Circle cx={290} cy={30} r={46} /><Circle cx={290} cy={30} r={70} />
         <Path d="M180 150 l18 -18 l18 18 l-18 18 z M216 150 l18 -18 l18 18 l-18 18 z M252 150 l18 -18 l18 18 l-18 18 z" />
@@ -57,17 +60,8 @@ export function Wax({ color = '#1A1530', opacity = 0.09 }: { color?: string; opa
 }
 
 /** Fond en dégradé (safran → corail par défaut). */
-export function Gradient({ from = C.safran, to = C.corail, id = 'g' }: { from?: string; to?: string; id?: string }) {
-  return (
-    <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" pointerEvents="none">
-      <Defs>
-        <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor={from} /><Stop offset="1" stopColor={to} />
-        </LinearGradient>
-      </Defs>
-      <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
-    </Svg>
-  );
+export function Gradient({ from = C.safran, to = C.corail }: { from?: string; to?: string; id?: string }) {
+  return <LinearGradient colors={[from, to]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} pointerEvents="none" />;
 }
 
 type Icon = keyof typeof Ionicons.glyphMap;
@@ -84,7 +78,7 @@ export function Screen({ children, title, subtitle, help }: { children: ReactNod
       {title ? (
         <View style={{ marginBottom: 4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Text style={s.bigTitle} accessibilityRole="header">{title}</Text>
+            <Text style={[s.bigTitle, { flexShrink: 1 }]} accessibilityRole="header" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>{title}</Text>
             {help}
           </View>
           {subtitle ? <Text style={s.subtitle}>{subtitle}</Text> : null}
@@ -119,10 +113,13 @@ export function SummaryCard({ label, amount, tone = 'lavande', icon, children, h
 }) {
   const grad = { lavande: [C.safran, C.corail], menthe: ['#BDEFD5', '#7FDDB0'], ambre: ['#FFF1CF', '#F9D98A'], rouge: ['#FDECEA', '#F8C6BF'] }[tone];
   const fg = tone === 'rouge' ? C.risque : C.texte;
+  // Taille mesurée : sur Android, un dessin en « 100 % » garde la taille du premier affichage.
+  const [size, setSize] = useState({ w: 0, h: 0 });
   return (
-    <View style={[s.summary, shadow]} accessible accessibilityLabel={`${label} : ${amount}`}>
-      <Gradient from={grad[0]} to={grad[1]} id={`sc-${tone}`} />
-      <Wax />
+    <View style={[s.summary, shadow, { backgroundColor: grad[1] }]} accessible accessibilityLabel={`${label} : ${amount}`}
+      onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+      <Gradient from={grad[0]} to={grad[1]} />
+      <Wax width={size.w} height={size.h} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         {icon ? (
           <View style={[s.iconBox, { backgroundColor: 'rgba(255,255,255,0.55)', borderRadius: 24 }]}>
@@ -163,7 +160,7 @@ export function Status({ tone, children }: { tone: 'ok' | 'risque' | 'attention'
   return (
     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
       <Ionicons name={icon} size={20} color={color} style={{ marginTop: 1 }} importantForAccessibility="no" />
-      <Text style={[s.status, { color, flex: 1 }]}>{children}</Text>
+      <Text style={[s.status, { color, flexShrink: 1 }]}>{children}</Text>
     </View>
   );
 }
