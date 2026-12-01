@@ -109,14 +109,19 @@ export default function Aujourdhui() {
         </SummaryCard>
       ) : (
         <SummaryCard label="Je peux dépenser aujourd’hui" amount={F(b.today)} help={<Aide k="peutDepenser" />}>
-          <View style={{ height: 1, backgroundColor: 'rgba(30,24,59,0.12)' }} />
-          <Text style={{ fontSize: 15, color: C.texte }}>
+          <Text style={{ fontSize: 15, color: C.texte, fontWeight: '600' }}>
             {now && then ? `Chaque jour jusqu’au ${formatDateCourt(now.until)}, puis ${F(then.perDay)} par jour.` : 'Chaque jour jusqu’à la fin du mois.'}
           </Text>
-          <Text style={{ fontSize: 15, color: C.secondaire }}>
-            {comingTotal > 0 ? `Dépenses à venir déjà retirées : ${F(comingTotal)} (${coming.slice(0, 3).map((e) => `${e.item.label} ${formatDateCourt(e.date)}`).join(', ')}${coming.length > 3 ? '…' : ''}). ` : ''}
-            Déjà gardé pour vos factures{plan.debtTotal > 0 ? ', vos dettes' : ''}{b.reserves.nextMonth > 0 ? ' et le début du mois prochain' : ''}. Vous avez {F(total)} en tout.
-          </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+            <HeroChip icon="wallet-outline" text={`${formatFcfa(total)} en tout`} />
+            {comingTotal > 0 ? <HeroChip icon="time-outline" text={`${formatFcfa(comingTotal)} à venir`} /> : null}
+            {plan.debtTotal > 0 ? <HeroChip icon="layers-outline" text="Dettes gardées" /> : null}
+          </View>
+          {comingTotal > 0 ? (
+            <Text style={{ fontSize: 13, color: C.texte, opacity: 0.75 }} numberOfLines={2}>
+              Déjà retiré : {coming.slice(0, 3).map((e) => `${e.item.label} ${formatDateCourt(e.date)}`).join(' · ')}{coming.length > 3 ? '…' : ''}
+            </Text>
+          ) : null}
           {b.save > 0 ? (
             <Text style={{ fontSize: 15, color: C.mentheTexte, fontWeight: '700' }}>
               À mettre de côté : {F(b.save)} {b.saveOn === today ? 'aujourd’hui' : `le ${formatDateCourt(b.saveOn)}`}
@@ -273,4 +278,14 @@ function useHour(): number {
     return () => sub.remove();
   }, []);
   return hour;
+}
+
+/** Pastille translucide posée sur la carte principale. */
+function HeroChip({ icon, text }: { icon: React.ComponentProps<typeof Ionicons>['name']; text: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.45)' }}>
+      <Ionicons name={icon} size={15} color={C.texte} />
+      <Text style={{ fontSize: 14, fontWeight: '700', color: C.texte }}>{text}</Text>
+    </View>
+  );
 }

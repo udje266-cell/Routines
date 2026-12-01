@@ -11,7 +11,7 @@
     "android": {
       "package": "ci.mesfinances.app",
       "adaptiveIcon": {
-        "backgroundColor": "#1E183B",
+        "backgroundColor": "#1A1530",
         "foregroundImage": "./assets/images/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false,
@@ -36,7 +36,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#1E183B",
+          "backgroundColor": "#1A1530",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 160
         }
@@ -45,7 +45,7 @@
       [
         "expo-notifications",
         {
-          "color": "#1E183B"
+          "color": "#1A1530"
         }
       ],
       [
