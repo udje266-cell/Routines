@@ -19,3 +19,4 @@ export * from "./placements";
 export * from "./plan-mois";
 export * from "./budget";
 export * from "./projets";
+export * from "./semaine";

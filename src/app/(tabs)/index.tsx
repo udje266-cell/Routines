@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { HeroChip , Button, C, Card, Label, Pill, Row, Screen, Status, SummaryCard } from '@/components/ui';
+import { Button, C, FONT, HeroChip, Card, Label, Pill, Row, Screen, Status, SummaryCard } from '@/components/ui';
 import { AppState, Platform, Pressable, Text, View } from 'react-native';
 
 import { Aide, VisiteGuidee } from '@/components/aide';
@@ -12,7 +12,7 @@ import { DayPanel, MonthCalendar, PlanCard } from '@/components/month-calendar';
 import { CycleRing } from '@/components/ring';
 import { useFinance } from '@/data/finance-context';
 import { useWrite } from '@/data/use-write';
-import { addDays, advise, currentCycle, cycleDay, formatDateCourt, formatDateFr, formatFcfa, formatMoneyLong, forecast, greeting, monthBounds, monthPlan, progressOf, projectAdvice, projectPlans } from '@/domain';
+import { addDays, advise, currentCycle, cycleDay, formatDateCourt, formatDateFr, formatFcfa, formatMoneyLong, forecast, greeting, monthBounds, monthPlan, progressOf, projectAdvice, projectPlans, weekPlan, type WeekPlan } from '@/domain';
 import { itemIcon } from '@/lib/categories';
 import { confirmAction } from '@/lib/confirm';
 import { ensurePermission } from '@/lib/notifications';
@@ -36,6 +36,7 @@ export default function Aujourdhui() {
     bills: forecast(snapshot).events.filter((e) => e.item.kind !== 'rentree').slice(0, 3),
     tip: advise(snapshot)[0] ?? null,
     projects: projectPlans(snapshot),
+    week: weekPlan(snapshot),
     coming: forecast(snapshot).events.filter((e) => e.item.kind !== 'rentree' && !e.item.id.startsWith('reserve-')),
   } : null), [snapshot]);
   const hour = useHour();
@@ -129,6 +130,8 @@ export default function Aujourdhui() {
           ) : null}
         </SummaryCard>
       )}
+
+      <WeekCard week={heavy!.week} today={today} />
 
       {savedMonth > 0 || repaidMonth > 0 || goalPct !== null || notedDays > 0 ? (
         <Card>
@@ -280,3 +283,50 @@ function useHour(): number {
   return hour;
 }
 
+const JOURS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+const jour = (d: string) => JOURS[new Date(`${d}T12:00:00`).getDay()];
+
+/** Ma semaine : jour par jour, le prévu, ce qu'on peut dépenser en plus, et ce qui reste le soir. */
+function WeekCard({ week, today }: { week: WeekPlan; today: string }) {
+  const [all, setAll] = useState(false);
+  const days = all ? week.days : week.days.slice(0, 4);
+  return (
+    <Card tone={week.short ? 'risque' : undefined}>
+      <Text style={{ fontSize: 19, fontFamily: FONT.display, color: C.texte }}>Ma semaine</Text>
+      {week.short ? (
+        <Status tone="risque">
+          {jour(week.short.date)} {formatDateCourt(week.short.date)}, il vous manquera {formatFcfa(week.short.amount)}
+          {week.short.item ? ` pour « ${week.short.item.label} »` : ''}, même sans rien dépenser d’autre. Trouvez cette somme d’ici là, ou réduisez/reportez une dépense prévue.
+        </Status>
+      ) : week.plannedOut > 0 ? (
+        <Status tone="ok">Ça passe : vos {formatFcfa(week.plannedOut)} prévus cette semaine sont couverts. Suivez la limite du jour.</Status>
+      ) : null}
+      {days.map((d) => {
+        const out = d.outs.reduce((t, x) => t + x.amount, 0);
+        const inn = d.ins.reduce((t, x) => t + x.amount, 0);
+        return (
+          <View key={d.date} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6, borderTopWidth: 1, borderColor: C.bord }}>
+            <View style={{ width: 52, alignItems: 'center', paddingVertical: 6, borderRadius: 14, backgroundColor: d.date === today ? C.safran : C.lavandeClair }}>
+              <Text style={{ fontSize: 13, fontWeight: '700', color: C.texte }}>{d.date === today ? 'Auj.' : jour(d.date)}</Text>
+              <Text style={{ fontSize: 16, fontFamily: FONT.display, color: C.texte }}>{d.date.slice(8)}</Text>
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontSize: 15, color: C.texte }} numberOfLines={1}>
+                {out ? `Prévu : −${formatFcfa(out)} (${d.outs.map((x) => x.label).join(', ')})` : 'Rien de prévu'}
+              </Text>
+              {inn ? <Text style={{ fontSize: 14, color: C.mentheTexte, fontWeight: '700' }} numberOfLines={1}>Reçu : +{formatFcfa(inn)}</Text> : null}
+              <Text style={{ fontSize: 14, color: C.secondaire }}>En plus : {formatFcfa(d.free)} max</Text>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Text style={{ fontSize: 12, color: C.secondaire }}>le soir</Text>
+              <Text style={{ fontSize: 16, fontFamily: FONT.bold, color: d.evening < 0 ? C.risque : C.texte }}>{formatFcfa(d.evening)}</Text>
+            </View>
+          </View>
+        );
+      })}
+      <Pressable onPress={() => setAll(!all)} accessibilityRole="button" hitSlop={8}>
+        <Text style={{ color: C.violet, fontWeight: '700' }}>{all ? 'Voir moins' : 'Voir les 7 jours'}</Text>
+      </Pressable>
+    </Card>
+  );
+}
