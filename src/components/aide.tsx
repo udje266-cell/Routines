@@ -24,7 +24,7 @@ export const AIDE = {
   },
   plan: {
     titre: 'Mon plan du mois',
-    texte: 'Entrées du mois : l’argent déjà reçu et celui qui doit encore arriver (sûr).\nSorties du mois : vos dépenses déjà faites et vos factures à venir.\nDettes à rembourser : la part de vos dettes à payer ce mois-ci (une dette sans date est étalée sur 3 mois ; une dette datée, jusqu’à sa date).\nEntrées − sorties : la différence (ce que le mois vous laisse).\n\nEnsuite, l’application vous dit combien mettre de côté, quel jour (de préférence le jour de la paie, avant toute dépense) et combien dépenser au maximum par jour, période par période. C’est le même calcul que « Je peux dépenser aujourd’hui » : il garde déjà vos factures, vos dettes et ce qu’il faut pour le début du mois suivant. Suivez simplement les étapes numérotées.',
+    texte: 'Entrées du mois : l’argent déjà reçu et celui qui doit encore arriver (sûr).\nSorties du mois : vos dépenses déjà faites et vos factures à venir.\nDettes à rembourser : les dettes que vous avez datées dans le mois, à leur date. Une dette sans date n’est pas comptée : c’est vous qui choisissez quand rembourser.\nEntrées − sorties : la différence (ce que le mois vous laisse).\n\nEnsuite, l’application vous dit combien mettre de côté, quel jour (de préférence le jour de la paie, avant toute dépense) et combien dépenser au maximum par jour, période par période. C’est le même calcul que « Je peux dépenser aujourd’hui » : il garde déjà vos factures, vos dettes et ce qu’il faut pour le début du mois suivant. Suivez simplement les étapes numérotées.',
   },
   agenda: {
     titre: 'L’agenda',

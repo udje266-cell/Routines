@@ -12,7 +12,7 @@ import { DayPanel, MonthCalendar, PlanCard } from '@/components/month-calendar';
 import { CycleRing } from '@/components/ring';
 import { useFinance } from '@/data/finance-context';
 import { useWrite } from '@/data/use-write';
-import { addDays, advise, currentCycle, cycleDay, formatDateCourt, formatDateFr, formatFcfa, formatMoneyLong, forecast, greeting, monthBounds, monthPlan, progressOf, projectAdvice, projectPlans, weekPlan, type WeekPlan } from '@/domain';
+import { addDays, advise, currentCycle, cycleDay, formatDateCourt, formatDateFr, formatFcfa, formatMoneyLong, forecast, greeting, monthBounds, monthPlan, progressOf, projectAdvice, projectPlans, todayBudget, weekPlan, type WeekPlan } from '@/domain';
 import { itemIcon } from '@/lib/categories';
 import { confirmAction } from '@/lib/confirm';
 import { ensurePermission } from '@/lib/notifications';
@@ -37,6 +37,7 @@ export default function Aujourdhui() {
     tip: advise(snapshot)[0] ?? null,
     projects: projectPlans(snapshot),
     week: weekPlan(snapshot),
+    day: todayBudget(snapshot),
     coming: forecast(snapshot).events.filter((e) => e.item.kind !== 'rentree' && !e.item.id.startsWith('reserve-')),
   } : null), [snapshot]);
   const hour = useHour();
@@ -109,9 +110,17 @@ export default function Aujourdhui() {
           {b.savingsPaused ? <Text style={{ fontSize: 15, color: C.secondaire }}>Vos versements d’épargne sont en pause ce mois-ci.</Text> : null}
         </SummaryCard>
       ) : (
-        <SummaryCard label="Je peux dépenser aujourd’hui" amount={F(b.today)} help={<Aide k="peutDepenser" />}>
+        <SummaryCard label={heavy!.day.spent > 0 ? 'Il me reste à dépenser aujourd’hui' : 'Je peux dépenser aujourd’hui'}
+          amount={F(Math.max(0, heavy!.day.left))} help={<Aide k="peutDepenser" />}>
+          {heavy!.day.spent > 0 ? (
+            <Text style={{ fontSize: 15, color: heavy!.day.left < 0 ? C.risque : C.texte, fontWeight: '700' }}>
+              {heavy!.day.left < 0
+                ? `Budget du jour ${formatFcfa(heavy!.day.limit)} dépassé de ${formatFcfa(-heavy!.day.left)} : les jours suivants baissent d’autant.`
+                : `Budget du jour ${formatFcfa(heavy!.day.limit)} · déjà dépensé ${formatFcfa(heavy!.day.spent)}.`}
+            </Text>
+          ) : null}
           <Text style={{ fontSize: 15, color: C.texte, fontWeight: '600' }}>
-            {now && then ? `Chaque jour jusqu’au ${formatDateCourt(now.until)}, puis ${F(then.perDay)} par jour.` : 'Chaque jour jusqu’à la fin du mois.'}
+            {heavy!.day.spent > 0 ? (now && then ? `Ensuite ${F(now.perDay)} par jour jusqu’au ${formatDateCourt(now.until)}, puis ${F(then.perDay)}.` : `Ensuite ${F(now?.perDay ?? b.today)} par jour jusqu’à la fin du mois.`) : (now && then ? `Chaque jour jusqu’au ${formatDateCourt(now.until)}, puis ${F(then.perDay)} par jour.` : 'Chaque jour jusqu’à la fin du mois.')}
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
             <HeroChip icon="wallet-outline" text={`${formatFcfa(total)} en tout`} />

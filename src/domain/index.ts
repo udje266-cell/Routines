@@ -20,3 +20,4 @@ export * from "./plan-mois";
 export * from "./budget";
 export * from "./projets";
 export * from "./semaine";
+export * from "./jour";

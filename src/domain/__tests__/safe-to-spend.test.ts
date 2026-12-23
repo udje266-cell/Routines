@@ -37,11 +37,10 @@ describe('dettes dans « Je peux dépenser aujourd’hui »', () => {
   });
   const base = safeToSpend(snap);
 
-  it('une dette sans date réserve un tiers d’ici la paie', () => {
+  it('une dette sans date ne réserve rien tant que vous ne choisissez pas de date', () => {
     const s = safeToSpend({ ...snap, debts: [debt('Awa', 30_000)] });
-    expect(s.debtReserve).toBe(10_000);
-    expect(s.afterBills).toBe(base.afterBills - 10_000);
-    expect(s.perDay).toBe(Math.floor((base.afterBills - 10_000) / s.days));
+    expect(s.debtReserve).toBe(0);
+    expect(s.afterBills).toBe(base.afterBills);
   });
 
   it('une dette datée avec compte avant la paie n’est pas comptée deux fois', () => {

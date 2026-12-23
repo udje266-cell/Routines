@@ -165,7 +165,7 @@ function DebtCard({ debt }: { debt: Debt }) {
             {debt.dueDate
               ? `${owe ? 'À rembourser' : 'Attendu'} le ${formatDateFr(debt.dueDate)} · dans le calendrier${!owe && debt.certainty !== 'attendue' ? ' (pas sûr : non compté dans vos calculs)' : ''}.`
               : owe
-                ? `Sans date : ${formatFcfa(share)} sont gardés ce mois-ci (remboursement étalé sur 3 mois), visibles dans le calendrier aujourd’hui.`
+                ? share > 0 ? `${formatFcfa(share)} gardés ce mois-ci.` : 'Sans date : l’application ne garde rien pour cette dette. Choisissez une date de remboursement pour qu’elle compte dans vos calculs.'
                 : 'Sans date : non compté dans vos calculs tant que vous ne savez pas quand.'}
           </Text>
           {!owe && debt.dueDate ? (

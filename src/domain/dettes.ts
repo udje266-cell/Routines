@@ -1,4 +1,4 @@
-import { diffDays, type CivilDate } from './dates';
+import { type CivilDate } from './dates';
 import { formatFcfa, type Francs } from './money';
 import type { Certainty, PlannedItem, UndatedDebt } from './types';
 
@@ -95,10 +95,10 @@ export function debtShares(debts: Debt[], start: CivilDate, end: CivilDate, skip
   for (const d of debts) {
     const remaining = remainingOf(d);
     if (d.direction !== 'je_dois' || d.status !== 'ouverte' || remaining <= 0 || skip(d)) continue;
-    let thisMonth: Francs;
-    if (!d.dueDate) thisMonth = Math.ceil(remaining / UNDATED_DEBT_MONTHS);
-    else if (d.dueDate <= end) thisMonth = remaining;
-    else thisMonth = Math.ceil(remaining / Math.max(1, Math.ceil((diffDays(start, d.dueDate) + 1) / 30.4375)));
+    // L'application ne décide jamais seule d'un échéancier : seule une dette datée dans la période est gardée,
+    // en entier, à la date choisie. Sans date (ou plus tard), rien n'est retenu tant que vous ne choisissez pas.
+    if (!d.dueDate || d.dueDate > end) continue;
+    const thisMonth: Francs = remaining;
     out.push({ id: d.id, person: d.person, remaining, thisMonth: Math.min(remaining, thisMonth), dueDate: d.dueDate });
   }
   return out;

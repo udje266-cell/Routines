@@ -59,16 +59,14 @@ describe('dettes dans le plan du mois', () => {
   });
   const base = monthPlan(snap);
 
-  it('une dette sans date est étalée sur 3 mois et passe avant l’épargne', () => {
+  it('une dette sans date : l’application ne décide rien à votre place', () => {
     const p = monthPlan({ ...snap, debts: [debt('Awa', 30_000)] });
-    expect(p.debtReserve).toBe(10_000);
-    expect(p.left).toBe(base.left - 10_000);
-    expect(p.advice.save).toBeLessThanOrEqual(base.advice.save);
-    expect(p.advice.steps.some((s) => s.includes('Remboursez d’abord vos dettes'))).toBe(true);
+    expect(p.debtReserve).toBe(0);
+    expect(p.left).toBe(base.left);
   });
 
-  it('une dette datée plus tard est répartie jusqu’à sa date ; échue ou sans compte, tout est dû', () => {
-    expect(monthPlan({ ...snap, debts: [debt('Koffi', 60_000, '2027-01-20', 'w')] }).debtReserve).toBe(20_000);
+  it('une dette datée plus tard n’est pas étalée par l’application ; échue ou sans compte, tout est dû', () => {
+    expect(monthPlan({ ...snap, debts: [debt('Koffi', 60_000, '2027-01-20', 'w')] }).debtReserve).toBe(0);
     // échue et sans compte : elle passe sur le compte du quotidien, aujourd'hui, dans le calendrier
     const y = monthPlan({ ...snap, debts: [debt('Yao', 15_000, '2026-10-01')] });
     expect([y.debtReserve, y.debtPayments, y.debtTotal]).toEqual([0, 15_000, 15_000]);
@@ -111,11 +109,10 @@ it('dettes et créances visibles dans le calendrier (sans fausser les totaux)', 
   };
   const base = monthPlan(snap);
   const p = monthPlan(s);
-  const today = p.days['2026-11-03'].find((e) => e.debtShare);
-  expect(today).toMatchObject({ label: 'Rembourser Awa (part du mois, sans date)', amount: 10_000, kind: 'sortie' });
+  expect(p.days['2026-11-03']?.find((e) => e.debtShare)).toBeUndefined();
   const k = p.days['2026-11-20'].find((e) => e.uncertain);
   expect(k).toMatchObject({ label: 'Koffi me rembourse', amount: 20_000, kind: 'entree' });
   expect(p.income).toBe(base.income); // la créance « pas sûre » n'est pas comptée
   expect(p.expenses).toBe(base.expenses); // la part de dette a sa propre ligne (Dettes à rembourser)
-  expect(p.debtTotal).toBe(10_000);
+  expect(p.debtTotal).toBe(0);
 });

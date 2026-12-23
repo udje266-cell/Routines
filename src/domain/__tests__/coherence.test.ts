@@ -35,12 +35,11 @@ describe('un seul budget du jour pour tous les écrans', () => {
     expect(p.advice.save).toBeLessThanOrEqual(68_000 - 12_500);
   });
 
-  it('dette sans date : l’épargne et la limite par jour baissent d’autant', () => {
+  it('dette sans date : rien n’est retenu à votre place', () => {
     const sans = monthPlan({ ...reel, today: '2026-11-21', planned: [], wallets: [{ ...reel.wallets[0], balance: 200_000 }, reel.wallets[1]], debts: [] });
     const avec = monthPlan({ ...reel, today: '2026-11-21', planned: [], wallets: [{ ...reel.wallets[0], balance: 200_000 }, reel.wallets[1]], debts: [debt('Awa', 30_000)] });
-    expect(avec.debtReserve).toBe(10_000);
-    const total = (p: typeof sans) => p.advice.save + p.budget.segments.reduce((s, g) => s + g.perDay * ((Date.parse(g.until) - Date.parse(g.from)) / 86_400_000 + 1), 0);
-    expect(total(sans) - total(avec)).toBeGreaterThanOrEqual(9_990);
+    expect(avec.debtReserve).toBe(0);
+    expect(avec.budget.today).toBe(sans.budget.today);
   });
 
   it('dette datée sans compte : dans l’Agenda et dans le test d’achat', () => {
@@ -114,7 +113,7 @@ describe('audit : budget de paie à paie et mêmes réserves partout', () => {
   it('un projet ne dit pas « ça passe » quand l’accueil annonce un manque', () => {
     const s: Snapshot = { ...base, today: '2026-11-27',
       planned: [{ id: 'tv', kind: 'sortie', label: 'Télé', amount: 60_000, date: '2026-11-29', walletId: 'w' }],
-      debts: [debt('Awa', 240_000)] };
+      debts: [debt('Awa', 240_000, '2026-11-28', 'w')] };
     const p = monthPlan(s);
     expect(p.budget.shortage).not.toBeNull();
     expect(projectPlans(s)[0].status).not.toBe('ok');
